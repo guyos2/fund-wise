@@ -3,6 +3,7 @@ import {
   ArrowUpDown, X, Search, TrendingUp, Info, Plus, CheckCircle2,
   AlertCircle, Calendar, Layers, Loader2, Trophy, LogOut,
   MoreVertical, Pencil, Trash2, Bell, BellOff, RefreshCw, SlidersHorizontal,
+  BarChart3, ScanSearch,
 } from 'lucide-react';
 import { api } from './api';
 import { supabase, LOCAL_MODE } from './supabase';
@@ -308,7 +309,6 @@ export default function App() {
                   </button>
                 )}
               </h2>
-              <p className="text-xs text-slate-500">לחץ על שורה או על "השוואה" להשוואה מפורטת</p>
             </div>
             <div className="flex items-center gap-2 w-full sm:w-auto">
               <TimeframePicker selected={visibleTf} onToggle={(k) => setVisibleTf((s) => toggleTimeframe(s, k))} />
@@ -352,7 +352,16 @@ export default function App() {
                     <th className="py-3.5 px-4">סוג מוצר</th>
                     <th className="py-3.5 px-4">שם הקופה / המסלול</th>
                     {activeTimeframes.map((tf) => <th key={tf.key} className="py-3.5 px-3 text-center">{tf.label}</th>)}
-                    <th className="py-3.5 px-3 text-center">מאז הצטרפות</th>
+                    <th className="py-3.5 px-3 text-center">
+                      <span className="relative group inline-flex items-center gap-1 cursor-help" tabIndex={0}>
+                        מאז הצטרפות
+                        <Info className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-600" />
+                        <span role="tooltip"
+                          className="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 z-30 w-56 rounded-lg bg-slate-900 px-3 py-2 text-[11px] font-medium leading-relaxed text-slate-100 shadow-lg opacity-0 transition group-hover:opacity-100 group-focus:opacity-100">
+                          הוסיפו את חודש ההצטרפות לקופה, ותוכלו לראות את התשואה שלה מאז ולהשוות אותה לקופות האחרות באותה תקופה.
+                        </span>
+                      </span>
+                    </th>
                     <th className="py-3.5 px-4 text-center">פעולות</th>
                   </tr>
                 </thead>
@@ -382,11 +391,11 @@ export default function App() {
                         <div className="flex items-center justify-center gap-1.5">
                           <button onClick={() => openComparisonPanel(fund)}
                             className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-900 font-semibold transition cursor-pointer">
-                            <span>השוואה</span><span>📊</span>
+                            <span>השוואה</span><BarChart3 className="w-3.5 h-3.5 text-amber-600" strokeWidth={2.25} />
                           </button>
                           <button onClick={() => openDeepDive(fund)}
                             className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 font-semibold transition cursor-pointer">
-                            <span>פירוט</span><span>🔍</span>
+                            <span>פירוט</span><ScanSearch className="w-3.5 h-3.5 text-amber-600" strokeWidth={2.25} />
                           </button>
                           <RowMenu align="left"
                             onRename={() => setRenaming({ fund, value: fund.nickname || fund.name })}
@@ -441,11 +450,11 @@ export default function App() {
             </div>
 
             <div className="px-6 py-2.5 bg-blue-50/80 border-b border-blue-100 text-xs text-blue-900 flex items-center justify-between gap-2 flex-wrap">
-              <div className="flex items-center gap-2"><Info className="w-4 h-4 text-blue-600 flex-shrink-0" />
-                <span>{panelJoinDate
-                  ? `עמודת "מאז הצטרפות" מציגה את תשואת כל קופה מאז ${panelJoinDate.slice(4, 6)}/${panelJoinDate.slice(0, 4)} — התקופה שבה אתה מחזיק.`
-                  : 'לחץ על כותרת כל עמודת זמן למיונה מהתשואה הגבוהה לנמוכה.'}</span></div>
-              <span className="text-[11px] font-semibold text-blue-800 bg-white px-2.5 py-0.5 rounded border border-blue-200">
+              {panelJoinDate && (
+                <div className="flex items-center gap-2"><Info className="w-4 h-4 text-blue-600 flex-shrink-0" />
+                  <span>{`עמודת "מאז הצטרפות" מציגה את תשואת כל קופה מאז ${panelJoinDate.slice(4, 6)}/${panelJoinDate.slice(0, 4)} — התקופה שבה אתה מחזיק.`}</span></div>
+              )}
+              <span className="ms-auto text-[11px] font-semibold text-blue-800 bg-white px-2.5 py-0.5 rounded border border-blue-200">
                 מיון לפי: {compareTimeframes.find((t) => t.key === panelSortKey)?.label} ({panelSortDirection === 'desc' ? 'יורד ▼' : 'עולה ▲'})
               </span>
             </div>
@@ -825,8 +834,8 @@ function FundCard({ fund, timeframes, onCompare, onDeep, onSetJoin, onRename, on
         ) : <span className="text-[10px] text-indigo-400">הגדר מועד</span>}
       </div>
       <div className="flex gap-2 mt-3" onClick={(e) => e.stopPropagation()}>
-        <button onClick={onCompare} className="flex-1 inline-flex items-center justify-center gap-1 text-xs font-bold py-2.5 rounded-lg bg-slate-900 text-amber-400 active:bg-slate-800 cursor-pointer">📊 השוואה</button>
-        <button onClick={onDeep} className="flex-1 inline-flex items-center justify-center gap-1 text-xs font-bold py-2.5 rounded-lg border border-slate-200 bg-white text-slate-700 active:bg-slate-50 cursor-pointer">🔍 פירוט</button>
+        <button onClick={onCompare} className="flex-1 inline-flex items-center justify-center gap-1 text-xs font-bold py-2.5 rounded-lg bg-slate-900 text-amber-400 active:bg-slate-800 cursor-pointer"><BarChart3 className="w-3.5 h-3.5" strokeWidth={2.25} />השוואה</button>
+        <button onClick={onDeep} className="flex-1 inline-flex items-center justify-center gap-1 text-xs font-bold py-2.5 rounded-lg border border-slate-200 bg-white text-slate-700 active:bg-slate-50 cursor-pointer"><ScanSearch className="w-3.5 h-3.5 text-amber-600" strokeWidth={2.25} />פירוט</button>
       </div>
     </div>
   );
