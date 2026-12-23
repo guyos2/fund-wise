@@ -1,0 +1,32 @@
+name: Refresh fund snapshot
+
+# רענון ה-snapshot ב-Supabase מתוך data.gov.il.
+# - אוטומטי: כל יום שני ב-06:00 UTC (data.gov.il מתעדכן חודשית; שבועי תופס כל חודש חדש).
+# - ידני: workflow_dispatch, עם אופציית backfill למילוי כל ההיסטוריה פעם אחת.
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      backfill:
+        description: 'מילוי מלא של כל החודשים (backfill) במקום רק החודש האחרון'
+        type: boolean
+        default: false
+
+jobs:
+  refresh:
+    # שייך לפריסת הענן (Supabase secrets) — לא רץ בעותקים ציבוריים של הריפו.
+    if: github.repository == 'guyos2/funds'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - name: Build snapshot
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          python backend/snapshot_build.py ${{ (github.event_name == 'workflow_dispatch' && inputs.backfill) && '--backfill' || '' }}

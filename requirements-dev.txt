@@ -1,0 +1,5 @@
+# תלויות פיתוח/בדיקות בלבד (לא נכנסות ל-serverless של Vercel).
+# התקנה:  .venv/bin/python -m pip install -r requirements-dev.txt
+pytest>=8.0
+httpx>=0.27        # ל-FastAPI TestClient (starlette)
+openpyxl>=3.1      # test_harbituach_import בונה/קורא xlsx (harbituach_import טעון רק ב-app.py legacy)

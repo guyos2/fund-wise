@@ -1,0 +1,5 @@
+@import "tailwindcss";
+
+:root { font-family: "Heebo", system-ui, -apple-system, "Segoe UI", sans-serif; }
+body { margin: 0; }
+.font-sans { font-family: "Heebo", system-ui, -apple-system, sans-serif; }

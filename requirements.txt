@@ -1,0 +1,8 @@
+# תלויות ה-backend (FastAPI) — זהו גם הקובץ ש-Vercel מתקין ל-Serverless Function.
+# נשמר רזה בכוונה: cma_api/returns/peer_ranking/storage לא צריכים pandas/streamlit.
+# לאפליקציית Streamlit הישנה (app.py) ראה requirements-streamlit.txt.
+fastapi>=0.110
+requests>=2.31
+python-dotenv>=1.0
+supabase>=2.0
+uvicorn[standard]>=0.29

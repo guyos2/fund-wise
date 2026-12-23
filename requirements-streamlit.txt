@@ -1,0 +1,6 @@
+# תלויות אפליקציית ה-Streamlit הישנה (app.py / compare_panel.py / harbituach_import.py).
+# לא נדרשות ל-backend ול-Vercel. התקנה: pip install -r requirements-streamlit.txt
+-r requirements.txt
+streamlit>=1.37
+pandas>=2.0
+openpyxl>=3.1

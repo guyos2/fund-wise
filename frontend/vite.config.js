@@ -1,0 +1,14 @@
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
+
+export default defineConfig({
+  plugins: [react(), tailwindcss()],
+  server: {
+    port: 5173,
+    // ה-API חסום ב-CORS, לכן ה-dev server מפרוקסי /api אל ה-backend המקומי.
+    proxy: {
+      '/api': 'http://localhost:8000',
+    },
+  },
+})

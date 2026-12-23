@@ -1,0 +1,64 @@
+name: Release (local install package)
+
+# בונה את חבילת ההתקנה המקומית (build/gemelwise.zip: backend + ממשק בנוי, בלי Node)
+# ומפרסם אותה כנכס של ה-release "latest". install.sh / install.ps1 מורידים מ:
+#   https://github.com/guyos2/fund-wise/releases/latest/download/gemelwise.zip
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: true
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Build package
+        run: python tools/build_package.py "$(date -u +%Y.%m.%d)-${GITHUB_SHA::7}"
+
+      # מתקין את החבילה כפי שמשתמש יקבל אותה, ומוודא שהשרת עולה ומגיש API וממשק.
+      - name: Smoke test
+        run: |
+          mkdir "$RUNNER_TEMP/check" && cd "$RUNNER_TEMP/check"
+          unzip -q "$GITHUB_WORKSPACE/build/gemelwise.zip"
+          python -m venv .venv && .venv/bin/pip install -q -r requirements-local.txt
+          export GEMELWISE_DATA="$RUNNER_TEMP/data" GEMELWISE_NO_BROWSER=1
+          .venv/bin/python start.py
+          curl -fsS http://127.0.0.1:8765/api/health
+          curl -fsS http://127.0.0.1:8765/ | grep -q '<div id="root">'
+          curl -fsS http://127.0.0.1:8765/api/watchlist
+          .venv/bin/python start.py stop
+
+      - name: Publish as the "latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER="$(cat build/gemelwise/VERSION)"
+          NOTES="חבילת ההתקנה המקומית, גרסה ${VER}. התקנה: ראו README."
+          git tag -f latest && git push -f origin refs/tags/latest
+          if gh release view latest >/dev/null 2>&1; then
+            gh release edit latest --title "GemelWise ${VER}" --notes "$NOTES" --latest
+          else
+            gh release create latest --title "GemelWise ${VER}" --notes "$NOTES" --latest
+          fi
+          gh release upload latest build/gemelwise.zip --clobber

@@ -1,0 +1,927 @@
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import {
+  ArrowUpDown, X, Search, TrendingUp, Info, Plus, CheckCircle2,
+  AlertCircle, Calendar, Layers, Loader2, Trophy, LogOut,
+  MoreVertical, Pencil, Trash2, Bell, BellOff, RefreshCw, SlidersHorizontal,
+} from 'lucide-react';
+import { api } from './api';
+import { supabase, LOCAL_MODE } from './supabase';
+import Landing from './Landing';
+import {
+  STATUS, computeKpiStats, filterWatchlist,
+  TIMEFRAMES, TIMEFRAMES_STORAGE_KEY, parseTimeframes, toggleTimeframe, defaultSortKey, isDefaultTimeframes,
+} from './logic';
+
+// העדפת תצוגה בלבד (אילו טווחים מוצגים) — נשמרת בדפדפן. localStorage עלול להיות חסום.
+const readStoredTimeframes = () => {
+  try { return parseTimeframes(localStorage.getItem(TIMEFRAMES_STORAGE_KEY)); } catch { return parseTimeframes(null); }
+};
+const TYPE_FILTERS = ['הכל', 'קרן השתלמות', 'קופת גמל', 'גמל להשקעה', 'קרן פנסיה'];
+
+const pct = (v, withSign = false) =>
+  v === null || v === undefined ? '—' : `${withSign && v > 0 ? '+' : ''}${v.toFixed(2)}%`;
+
+// "202512" <-> ערך של <input type="month"> שהוא "2025-12"
+const ymToInput = (d) => (d && d.length >= 6 ? `${d.slice(0, 4)}-${d.slice(4, 6)}` : '');
+const inputToYm = (s) => (s ? s.replace('-', '') : null);
+
+export default function App() {
+  const [session, setSession] = useState(undefined); // undefined=טוען, null=לא מחובר
+  const [meta, setMeta] = useState(null);
+  const [watchlist, setWatchlist] = useState([]);
+  const [loadingWatch, setLoadingWatch] = useState(true);
+  const [watchlistSearch, setWatchlistSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState(null); // null | 'top' | 'avg' | 'lag'
+  const [reminderOn, setReminderOn] = useState(false); // תזכורת חודשית במייל
+  const [refreshing, setRefreshing] = useState(false); // רענון ידני מ-data.gov.il (מצב local)
+  const [visibleTf, setVisibleTf] = useState(readStoredTimeframes); // טווחי הזמן שמוצגים להשוואה
+
+  // Side panel
+  const [isPanelOpen, setIsPanelOpen] = useState(false);
+  const [panelData, setPanelData] = useState(null); // {focused, peers}
+  const [panelLoading, setPanelLoading] = useState(false);
+  const [panelSortKey, setPanelSortKey] = useState('ytd');
+  const [panelSortDirection, setPanelSortDirection] = useState('desc');
+
+  // Search modal
+  const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
+  const [addFundSearch, setAddFundSearch] = useState('');
+  const [selectedTypeFilter, setSelectedTypeFilter] = useState('הכל');
+  const [searchResults, setSearchResults] = useState([]);
+  const [searchLoading, setSearchLoading] = useState(false);
+
+  // Deep dive modal
+  const [deepDive, setDeepDive] = useState(null);
+  const [deepLoading, setDeepLoading] = useState(false);
+
+  // עריכת שם / הסרה
+  const [renaming, setRenaming] = useState(null); // {fund, value}
+  const [removing, setRemoving] = useState(null); // fund
+  const [rowBusy, setRowBusy] = useState(false);
+
+  const refreshWatchlist = useCallback(async () => {
+    setLoadingWatch(true);
+    try { setWatchlist(await api.watchlist()); } finally { setLoadingWatch(false); }
+  }, []);
+
+  // מעקב אחרי מצב ההתחברות.
+  // במצב local אין התחברות: "session" קבוע כדי שהאפליקציה תיטען מיד.
+  useEffect(() => {
+    if (LOCAL_MODE) { setSession({ local: true, user: {} }); return undefined; }
+    supabase.auth.getSession().then(({ data }) => setSession(data.session ?? null));
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s ?? null));
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
+  // טעינת נתונים רק אחרי התחברות.
+  useEffect(() => {
+    if (!session) return;
+    api.meta().then(setMeta).catch(() => {});
+    if (!LOCAL_MODE) api.emailPrefs().then((p) => setReminderOn(!!p.monthly_reminder)).catch(() => {});
+    refreshWatchlist();
+  }, [session, refreshWatchlist]);
+
+  // טוגל תזכורת חודשית — אופטימי, חוזר אחורה אם הכתיבה נכשלה.
+  const toggleReminder = useCallback(async () => {
+    const next = !reminderOn;
+    setReminderOn(next);
+    try { await api.setEmailPrefs(next); } catch { setReminderOn(!next); }
+  }, [reminderOn]);
+
+  // רענון ידני (מצב local): השרת מנקה את הזיכרון ומושך מחדש מ-data.gov.il.
+  const refreshData = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      setMeta(await api.refresh());
+      await refreshWatchlist();
+    } catch { /* נשארים עם הנתונים הקיימים */ } finally { setRefreshing(false); }
+  }, [refreshWatchlist]);
+
+  // KPI: תשואת 12 החודשים האחרונים מול ממוצע הקטגוריה (±1.0%)
+  const kpiStats = useMemo(() => computeKpiStats(watchlist), [watchlist]);
+
+  const gemelMeta = meta?.gemel;
+
+  // ----- Side panel derived data -----
+  const categoryPeers = panelData?.peers || [];
+  const focusedFund = panelData?.focused;
+  const panelJoinDate = panelData?.joinDate;
+
+  // כשיש מועד הצטרפות — מוסיפים עמודת "מאז הצטרפות" בראש רשימת התקופות להשוואה.
+  const activeTimeframes = useMemo(() => TIMEFRAMES.filter((t) => visibleTf.includes(t.key)), [visibleTf]);
+  const compareTimeframes = useMemo(
+    () => (panelJoinDate ? [{ key: 'sinceJoin', label: 'מאז הצטרפות' }, ...activeTimeframes] : activeTimeframes),
+    [panelJoinDate, activeTimeframes],
+  );
+
+  // שמירת הבחירה + אם עמודת המיון בפאנל הוסתרה — עוברים למיון ברירת המחדל.
+  useEffect(() => {
+    try { localStorage.setItem(TIMEFRAMES_STORAGE_KEY, JSON.stringify(visibleTf)); } catch { /* לא קריטי */ }
+    setPanelSortKey((k) => (k === 'sinceJoin' || visibleTf.includes(k) ? k : defaultSortKey(null, visibleTf)));
+  }, [visibleTf]);
+
+  const sortedPeers = useMemo(() => {
+    return [...categoryPeers].sort((a, b) => {
+      const va = a.returns[panelSortKey] ?? -Infinity;
+      const vb = b.returns[panelSortKey] ?? -Infinity;
+      return panelSortDirection === 'desc' ? vb - va : va - vb;
+    });
+  }, [categoryPeers, panelSortKey, panelSortDirection]);
+
+  const categoryAverages = useMemo(() => {
+    const out = {};
+    [{ key: 'sinceJoin' }, ...activeTimeframes].forEach(({ key }) => {
+      const vals = categoryPeers.map((f) => f.returns[key]).filter((v) => v != null);
+      out[key] = vals.length ? Number((vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2)) : null;
+    });
+    return out;
+  }, [categoryPeers, activeTimeframes]);
+
+  const topPerformerId = useMemo(() => {
+    if (!categoryPeers.length) return null;
+    return [...categoryPeers].sort(
+      (a, b) => (b.returns[panelSortKey] ?? -Infinity) - (a.returns[panelSortKey] ?? -Infinity),
+    )[0]?.id;
+  }, [categoryPeers, panelSortKey]);
+
+  const handlePanelSort = (key) => {
+    if (panelSortKey === key) setPanelSortDirection((p) => (p === 'desc' ? 'asc' : 'desc'));
+    else { setPanelSortKey(key); setPanelSortDirection('desc'); }
+  };
+
+  const openComparisonPanel = async (fund) => {
+    setIsPanelOpen(true);
+    setPanelLoading(true);
+    setPanelData(null);
+    try {
+      const data = await api.category(fund.dataset, fund.fund_id);
+      setPanelData(data);
+      // אם הגדרת מועד הצטרפות — מתחילים ממוינים לפי "מאז הצטרפות" (זו ההשוואה הרלוונטית).
+      setPanelSortKey(defaultSortKey(data.joinDate, visibleTf));
+      setPanelSortDirection('desc');
+    } finally { setPanelLoading(false); }
+  };
+
+  const openDeepDive = async (fund) => {
+    setDeepLoading(true);
+    setDeepDive({ loading: true, name: fund.name });
+    try { setDeepDive(await api.deepDive(fund.dataset, fund.fund_id)); }
+    finally { setDeepLoading(false); }
+  };
+
+  const runSearch = useCallback(async () => {
+    setSearchLoading(true);
+    try { setSearchResults(await api.search(addFundSearch, selectedTypeFilter)); }
+    finally { setSearchLoading(false); }
+  }, [addFundSearch, selectedTypeFilter]);
+
+  useEffect(() => {
+    if (!isSearchModalOpen) return;
+    const t = setTimeout(runSearch, 250);
+    return () => clearTimeout(t);
+  }, [isSearchModalOpen, runSearch]);
+
+  const toggleOwnership = async (fund) => {
+    if (fund.isOwned) await api.removeFund(fund.dataset, fund.fund_id);
+    else await api.addFund(fund.dataset, fund.fund_id, fund.name);
+    await Promise.all([refreshWatchlist(), runSearch()]);
+  };
+
+  const setJoin = async (fund, inputValue) => {
+    await api.setJoinDate(fund.dataset, fund.fund_id, inputToYm(inputValue));
+    await refreshWatchlist();
+  };
+
+  const doRename = async () => {
+    const name = (renaming?.value || '').trim();
+    if (!name) return;
+    setRowBusy(true);
+    try {
+      await api.renameFund(renaming.fund.dataset, renaming.fund.fund_id, name);
+      setRenaming(null);
+      await refreshWatchlist();
+    } finally { setRowBusy(false); }
+  };
+
+  const doRemove = async () => {
+    if (!removing) return;
+    setRowBusy(true);
+    try {
+      await api.removeFund(removing.dataset, removing.fund_id);
+      setRemoving(null);
+      await refreshWatchlist();
+    } finally { setRowBusy(false); }
+  };
+
+  const filteredWatch = filterWatchlist(watchlist, watchlistSearch, statusFilter);
+
+  const deepWinRate = deepDive?.winRate;
+
+  // שער התחברות: טעינה / מסך login / האפליקציה.
+  if (session === undefined) {
+    return <div className="min-h-screen bg-slate-100 flex items-center justify-center"><Loader2 className="w-7 h-7 animate-spin text-slate-400" /></div>;
+  }
+  if (session === null) return <Landing />;
+
+  return (
+    <div className="min-h-screen bg-slate-100 text-slate-800 font-sans relative overflow-x-hidden" dir="rtl">
+
+      {/* HEADER */}
+      <header className="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-slate-900 flex items-center justify-center text-amber-400 font-black text-lg shadow-sm">ג</div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-lg font-bold text-slate-900 tracking-tight">גמלע Wise</h1>
+              </div>
+              <p className="text-xs text-slate-500 hidden sm:block">מעקב וביצועי קופות גמל וקרנות השתלמות</p>
+            </div>
+          </div>
+          <div className="hidden md:flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-600 whitespace-nowrap">
+            <Calendar className="w-3.5 h-3.5 text-slate-400" />
+            <span>נתונים נכון ל: <strong>{gemelMeta?.periodLabel || '—'}</strong></span>
+            {/* במסכים בינוניים מציגים רק את החודש + רענון; תאריך העדכון מ-lg */}
+            <span className="text-slate-300 hidden lg:inline">|</span>
+            <span className="text-slate-500 hidden lg:inline">עדכון אחרון: {gemelMeta?.updated || '—'} (גמל-נט)</span>
+            {LOCAL_MODE && (<>
+              <span className="text-slate-300">|</span>
+              <button onClick={refreshData} disabled={refreshing}
+                title="רענון נתונים מ-data.gov.il" aria-label="רענון נתונים"
+                className="inline-flex items-center gap-1 text-slate-500 hover:text-slate-900 disabled:opacity-60 disabled:cursor-wait cursor-pointer transition">
+                <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+                <span>{refreshing ? 'מרענן...' : 'רענון'}</span>
+              </button>
+            </>)}
+          </div>
+          <div className="flex items-center gap-2 flex-shrink-0">
+            <button onClick={() => setIsSearchModalOpen(true)}
+              className="inline-flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-amber-400 text-xs font-bold px-3 sm:px-3.5 py-2 rounded-lg shadow-sm transition cursor-pointer">
+              <Plus className="w-4 h-4" /><span className="hidden sm:inline">הוסף מוצר לתיק</span>
+            </button>
+            {!LOCAL_MODE && (<>
+            <button onClick={toggleReminder} aria-pressed={reminderOn}
+              title={reminderOn ? 'תזכורת חודשית במייל: פעילה — לחץ לביטול' : 'קבל תזכורת חודשית במייל'}
+              className={`inline-flex items-center justify-center w-9 h-9 border rounded-lg transition cursor-pointer ${
+                reminderOn
+                  ? 'bg-amber-50 border-amber-300 text-amber-600'
+                  : 'border-slate-200 text-slate-400 hover:text-amber-600 hover:border-amber-200'}`}>
+              {reminderOn ? <Bell className="w-4 h-4" /> : <BellOff className="w-4 h-4" />}
+            </button>
+            <button onClick={() => supabase.auth.signOut()} title={`יציאה (${session.user?.email || ''})`}
+              className="inline-flex items-center justify-center w-9 h-9 border border-slate-200 text-slate-500 hover:text-rose-600 hover:border-rose-200 rounded-lg transition cursor-pointer">
+              <LogOut className="w-4 h-4" />
+            </button>
+            </>)}
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        {/* KPI CARDS */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <KpiCard tone="emerald" value={kpiStats.topCount} title="ביצועים עודפים (Top Alpha)"
+            sub="מוצרים מובילים קטגוריה" note="מעל 1.0%+ מעל ממוצע הקטגוריה (שנה)" Icon={TrendingUp}
+            active={statusFilter === 'top'} onClick={() => setStatusFilter((s) => (s === 'top' ? null : 'top'))} />
+          <KpiCard tone="amber" value={kpiStats.avgCount} title="בתוך ממוצע הקטגוריה"
+            sub="מוצרים במעקב צמוד" note="בטווח של ±1.0% מהבנצ'מרק" Icon={CheckCircle2}
+            active={statusFilter === 'avg'} onClick={() => setStatusFilter((s) => (s === 'avg' ? null : 'avg'))} />
+          <KpiCard tone="rose" value={kpiStats.lagCount} title="פיגור מול הממוצע"
+            sub="נדרשת בדיקת אלטרנטיבות" note="פיגור של מעל 1.0%- מהממוצע" Icon={AlertCircle}
+            active={statusFilter === 'lag'} onClick={() => setStatusFilter((s) => (s === 'lag' ? null : 'lag'))} />
+        </div>
+
+        {/* WATCHLIST */}
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/60">
+            <div>
+              <h2 className="text-base font-bold text-slate-900 flex items-center gap-2 flex-wrap">
+                <span>תיק המוצרים שלי</span>
+                <span className="text-xs font-semibold text-slate-600 bg-slate-200 px-2 py-0.5 rounded-full">{watchlist.length} מוצרים</span>
+                {statusFilter && (
+                  <button onClick={() => setStatusFilter(null)}
+                    className={`inline-flex items-center gap-1.5 text-xs font-bold px-2 py-0.5 rounded-full border cursor-pointer ${STATUS[statusFilter].pill}`}>
+                    <span className={`w-1.5 h-1.5 rounded-full ${STATUS[statusFilter].dot}`} />
+                    מציג: {STATUS[statusFilter].label} ({filteredWatch.length})
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </h2>
+              <p className="text-xs text-slate-500">לחץ על שורה או על "השוואה" להשוואה מפורטת</p>
+            </div>
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <TimeframePicker selected={visibleTf} onToggle={(k) => setVisibleTf((s) => toggleTimeframe(s, k))} />
+              <div className="relative w-full sm:w-64">
+                <Search className="absolute right-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                <input type="text" placeholder="סינון לפי שם / קוד / סוג..." value={watchlistSearch}
+                  onChange={(e) => setWatchlistSearch(e.target.value)}
+                  className="w-full pl-3 pr-8 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-slate-400 transition" />
+              </div>
+            </div>
+          </div>
+
+          {loadingWatch ? (
+            <div className="p-12 flex items-center justify-center text-slate-400"><Loader2 className="w-6 h-6 animate-spin" /></div>
+          ) : watchlist.length === 0 ? (
+            <div className="p-12 text-center space-y-3">
+              <div className="w-12 h-12 bg-slate-100 text-slate-400 rounded-full flex items-center justify-center mx-auto"><Layers className="w-6 h-6" /></div>
+              <h3 className="text-sm font-bold text-slate-700">אין מוצרים בתיק כרגע</h3>
+              <button onClick={() => setIsSearchModalOpen(true)}
+                className="inline-flex items-center gap-1.5 bg-slate-900 text-amber-400 text-xs font-bold px-4 py-2 rounded-lg shadow-sm cursor-pointer">
+                <Plus className="w-4 h-4" /><span>הוסף מוצר ראשון</span>
+              </button>
+            </div>
+          ) : (
+            <>
+            {/* MOBILE: cards */}
+            <div className="md:hidden divide-y divide-slate-200">
+              {filteredWatch.map((fund) => (
+                <FundCard key={fund.id} fund={fund} timeframes={activeTimeframes}
+                  onCompare={() => openComparisonPanel(fund)} onDeep={() => openDeepDive(fund)}
+                  onSetJoin={(v) => setJoin(fund, v)}
+                  onRename={() => setRenaming({ fund, value: fund.nickname || fund.name })}
+                  onRemove={() => setRemoving(fund)} />
+              ))}
+            </div>
+            {/* DESKTOP: table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-right text-sm border-collapse">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-xs text-slate-500 font-semibold">
+                    <th className="py-3.5 px-4">סוג מוצר</th>
+                    <th className="py-3.5 px-4">שם הקופה / המסלול</th>
+                    {activeTimeframes.map((tf) => <th key={tf.key} className="py-3.5 px-3 text-center">{tf.label}</th>)}
+                    <th className="py-3.5 px-3 text-center">מאז הצטרפות</th>
+                    <th className="py-3.5 px-4 text-center">פעולות</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200 text-slate-700">
+                  {filteredWatch.map((fund) => (
+                    <tr key={fund.id} onClick={() => openComparisonPanel(fund)}
+                      className="hover:bg-slate-50/80 transition cursor-pointer">
+                      <td className="py-4 px-4 text-xs font-medium text-slate-500">{fund.type}</td>
+                      <td className="py-4 px-4 font-bold text-slate-900">
+                        <span>{fund.nickname || fund.name}</span>
+                        <span className="block text-xs font-normal text-slate-400">{fund.company} • קוד: {fund.code}</span>
+                      </td>
+                      {activeTimeframes.map((tf) => (
+                        <td key={tf.key} className={`py-4 px-3 text-center font-mono text-xs ${tf.key === 'ytd' ? 'font-bold text-emerald-700' : ''}`}>
+                          {pct(fund.returns[tf.key], tf.key === 'ytd')}
+                        </td>
+                      ))}
+                      <td className="py-4 px-3 text-center" onClick={(e) => e.stopPropagation()}>
+                        <input type="month" value={ymToInput(fund.joinDate)} max="2026-12"
+                          onChange={(e) => setJoin(fund, e.target.value)}
+                          className="text-[10px] border border-slate-200 rounded px-1 py-0.5 w-[96px] text-slate-600 cursor-pointer" />
+                        <div className={`font-mono text-xs font-bold mt-1 ${fund.returnSinceJoin == null ? 'text-slate-300' : fund.returnSinceJoin >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+                          {fund.returnSinceJoin == null ? '—' : pct(fund.returnSinceJoin, true)}
+                        </div>
+                      </td>
+                      <td className="py-4 px-4 text-center" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center justify-center gap-1.5">
+                          <button onClick={() => openComparisonPanel(fund)}
+                            className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-900 font-semibold transition cursor-pointer">
+                            <span>השוואה</span><span>📊</span>
+                          </button>
+                          <button onClick={() => openDeepDive(fund)}
+                            className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 font-semibold transition cursor-pointer">
+                            <span>פירוט</span><span>🔍</span>
+                          </button>
+                          <RowMenu align="left"
+                            onRename={() => setRenaming({ fund, value: fund.nickname || fund.name })}
+                            onRemove={() => setRemoving(fund)} />
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            </>
+          )}
+        </div>
+
+        {/* MOBILE: discreet data-freshness */}
+        <p className="md:hidden text-center text-[11px] text-slate-400 pt-1">
+          נתונים נכון ל-{gemelMeta?.periodLabel || '—'} · מקור: גמל-נט
+        </p>
+      </main>
+
+      {/* MOBILE: full-screen comparison sheet */}
+      {isPanelOpen && (
+        <MobileCompareSheet
+          focusedFund={focusedFund} peers={sortedPeers} loading={panelLoading} timeframes={compareTimeframes}
+          sortKey={panelSortKey} setSortKey={(k) => { setPanelSortKey(k); setPanelSortDirection('desc'); }}
+          averages={categoryAverages} topId={topPerformerId} peerCount={categoryPeers.length}
+          onClose={() => setIsPanelOpen(false)} />
+      )}
+
+      {/* DESKTOP: SIDE PANEL DRAWER */}
+      {isPanelOpen && <div onClick={() => setIsPanelOpen(false)} className="hidden md:block fixed inset-0 bg-slate-900/30 backdrop-blur-sm z-40" />}
+      <aside
+        style={{ left: 0, top: 0, bottom: 0, transform: isPanelOpen ? 'translateX(0)' : 'translateX(-100%)' }}
+        className="hidden md:flex fixed w-full lg:w-[65%] bg-white border-l border-slate-200 shadow-2xl z-50 flex-col transition-transform duration-300 ease-in-out">
+        {panelLoading || !focusedFund ? (
+          <div className="flex-1 flex items-center justify-center text-slate-400">
+            {isPanelOpen && <Loader2 className="w-7 h-7 animate-spin" />}
+          </div>
+        ) : (
+          <>
+            <div className="p-5 border-b border-slate-200 bg-slate-50 flex items-start justify-between">
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs font-bold bg-blue-100 text-blue-800 px-2.5 py-0.5 rounded-full border border-blue-200">{focusedFund.type}</span>
+                  <span className="text-xs font-medium text-slate-500">קטגוריה: <strong>{focusedFund.category}</strong> ({categoryPeers.length} קופות בקבוצה)</span>
+                </div>
+                <h2 className="text-xl font-extrabold text-slate-900 mt-1">{focusedFund.name}</h2>
+                <p className="text-xs text-slate-500">חברה מנהלת: {focusedFund.company} • קוד אוצר: {focusedFund.code}</p>
+              </div>
+              <button onClick={() => setIsPanelOpen(false)} className="flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-slate-900 bg-white border border-slate-200 px-3 py-1.5 rounded-lg shadow-sm transition cursor-pointer">✕ סגור</button>
+            </div>
+
+            <div className="px-6 py-2.5 bg-blue-50/80 border-b border-blue-100 text-xs text-blue-900 flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2"><Info className="w-4 h-4 text-blue-600 flex-shrink-0" />
+                <span>{panelJoinDate
+                  ? `עמודת "מאז הצטרפות" מציגה את תשואת כל קופה מאז ${panelJoinDate.slice(4, 6)}/${panelJoinDate.slice(0, 4)} — התקופה שבה אתה מחזיק.`
+                  : 'לחץ על כותרת כל עמודת זמן למיונה מהתשואה הגבוהה לנמוכה.'}</span></div>
+              <span className="text-[11px] font-semibold text-blue-800 bg-white px-2.5 py-0.5 rounded border border-blue-200">
+                מיון לפי: {compareTimeframes.find((t) => t.key === panelSortKey)?.label} ({panelSortDirection === 'desc' ? 'יורד ▼' : 'עולה ▲'})
+              </span>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-6">
+              <div className="border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+                <table className="w-full text-right text-sm border-collapse">
+                  <thead>
+                    <tr className="bg-slate-100 border-b border-slate-200 text-xs text-slate-600 font-bold">
+                      <th className="py-3.5 px-4">שם הקופה / קרן</th>
+                      <th className="py-3.5 px-3">חברה</th>
+                      {compareTimeframes.map((tf) => {
+                        const isSorted = panelSortKey === tf.key;
+                        return (
+                          <th key={tf.key} onClick={() => handlePanelSort(tf.key)}
+                            className={`py-3.5 px-3 text-center cursor-pointer transition select-none ${isSorted ? 'bg-amber-100/80 text-amber-950 font-extrabold' : 'hover:bg-slate-200/60'}`}>
+                            <div className="flex items-center justify-center gap-1">
+                              <span>{tf.label}</span>
+                              <ArrowUpDown className={`w-3 h-3 ${isSorted ? 'text-amber-800 opacity-100' : 'opacity-30'}`} />
+                            </div>
+                          </th>
+                        );
+                      })}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 text-slate-800">
+                    {sortedPeers.map((fund) => {
+                      const isUserFund = fund.isOwned;
+                      const isTop = fund.id === topPerformerId;
+                      return (
+                        <tr key={fund.id} className={`transition ${isUserFund ? 'bg-blue-50/90 border-r-4 border-blue-600 font-bold' : 'hover:bg-slate-50'}`}>
+                          <td className="py-3.5 px-4">
+                            <div className="flex items-center gap-2">
+                              {isTop && <span title="מובילת קטגוריה לתקופה זו">🥇</span>}
+                              <div>
+                                <span className="font-bold text-slate-900">{fund.name}</span>
+                                {isUserFund && <span className="mr-2 text-[10px] bg-blue-600 text-white font-bold px-1.5 py-0.5 rounded">הקופה שלי</span>}
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-3 text-xs text-slate-500">{fund.company}</td>
+                          {compareTimeframes.map((tf) => (
+                            <td key={tf.key} className={`py-3.5 px-3 text-center font-mono text-xs ${panelSortKey === tf.key ? 'bg-amber-50/50 font-bold text-slate-900' : ''}`}>
+                              {pct(fund.returns[tf.key])}
+                            </td>
+                          ))}
+                        </tr>
+                      );
+                    })}
+                    <tr className="bg-amber-50 border-t-2 border-amber-300 font-bold text-amber-950">
+                      <td className="py-4 px-4 flex items-center gap-2">
+                        <span className="w-5 h-5 rounded-full bg-amber-200 text-amber-900 text-xs flex items-center justify-center font-bold">Ø</span>
+                        <span>תשואה ממוצעת לקבוצה (Benchmark)</span>
+                      </td>
+                      <td className="py-4 px-3 text-xs text-amber-800">ממוצע {categoryPeers.length} קופות</td>
+                      {compareTimeframes.map((tf) => (
+                        <td key={tf.key} className="py-4 px-3 text-center font-mono text-xs font-black text-amber-900">{pct(categoryAverages[tf.key])}</td>
+                      ))}
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-xs text-slate-500">
+              <span>נתוני תשואות רשמיים מתוך גמל-נט הממשלתי</span>
+              <button onClick={() => setIsPanelOpen(false)} className="text-slate-700 font-bold hover:underline cursor-pointer">חזרה לתיק המוצרים ↵</button>
+            </div>
+          </>
+        )}
+      </aside>
+
+      {/* SEARCH & ADD MODAL */}
+      {isSearchModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[85vh]">
+            <div className="p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-slate-900 text-amber-400 flex items-center justify-center"><Plus className="w-5 h-5" /></div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">הוספת מוצר/קרן לתיק האישי</h3>
+                  <p className="text-xs text-slate-500">חיפוש קופות גמל, קרנות השתלמות, גמל להשקעה ופנסיה</p>
+                </div>
+              </div>
+              <button onClick={() => setIsSearchModalOpen(false)} className="text-slate-400 hover:text-slate-700 p-1 rounded-lg transition cursor-pointer"><X className="w-5 h-5" /></button>
+            </div>
+            <div className="p-5 border-b border-slate-200 space-y-3 bg-white">
+              <div className="relative">
+                <Search className="absolute right-3.5 top-3 h-4 w-4 text-slate-400" />
+                <input type="text" autoFocus value={addFundSearch} onChange={(e) => setAddFundSearch(e.target.value)}
+                  placeholder="חפש לפי שם הקופה, חברה מנהלת או קוד (למשל: הראל, 968)..."
+                  className="w-full pl-4 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-slate-400 focus:bg-white transition" />
+              </div>
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
+                {TYPE_FILTERS.map((type) => (
+                  <button key={type} onClick={() => setSelectedTypeFilter(type)}
+                    className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition cursor-pointer ${selectedTypeFilter === type ? 'bg-slate-900 text-amber-400' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>{type}</button>
+                ))}
+              </div>
+            </div>
+            <div className="flex-1 overflow-y-auto p-5 divide-y divide-slate-100">
+              {searchLoading ? (
+                <div className="py-10 flex justify-center text-slate-400"><Loader2 className="w-6 h-6 animate-spin" /></div>
+              ) : searchResults.length === 0 ? (
+                <div className="py-10 text-center text-xs text-slate-400">לא נמצאו תוצאות</div>
+              ) : searchResults.map((fund) => (
+                <div key={fund.id} className="py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/50 px-2 rounded-lg transition">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-slate-900 truncate">{fund.name}</span>
+                      <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded border border-slate-200 flex-shrink-0">{fund.type}</span>
+                    </div>
+                    <div className="text-xs text-slate-500 mt-0.5 truncate">{fund.company} • {fund.category} • YTD: <strong className="text-emerald-700">{pct(fund.returns.ytd, true)}</strong></div>
+                  </div>
+                  <button onClick={() => toggleOwnership(fund)}
+                    className={`inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-1.5 rounded-lg transition cursor-pointer flex-shrink-0 ${fund.isOwned ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200' : 'bg-slate-900 text-amber-400 hover:bg-slate-800'}`}>
+                    {fund.isOwned ? <><CheckCircle2 className="w-3.5 h-3.5" /><span>בתיק — הסר</span></> : <><Plus className="w-3.5 h-3.5" /><span>הוסף לתיק</span></>}
+                  </button>
+                </div>
+              ))}
+            </div>
+            <div className="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-end text-xs">
+              <button onClick={() => setIsSearchModalOpen(false)} className="bg-white border border-slate-200 px-4 py-1.5 rounded-lg text-slate-700 font-bold hover:bg-slate-100 transition cursor-pointer">סגור</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* DEEP DIVE MODAL */}
+      {deepDive && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div className="p-5 border-b border-slate-200 flex items-start justify-between bg-slate-50">
+              <div>
+                <span className="text-xs font-bold bg-amber-100 text-amber-900 px-2.5 py-0.5 rounded-full border border-amber-200">ניתוח מעמיק חודש-בחודש</span>
+                <h2 className="text-xl font-extrabold text-slate-900 mt-1">{deepDive.name}</h2>
+                {deepDive.company && <p className="text-xs text-slate-500">{deepDive.company} • {deepDive.category} • קוד אוצר: {deepDive.code}</p>}
+              </div>
+              <button onClick={() => setDeepDive(null)} className="text-slate-400 hover:text-slate-700 p-1 rounded-lg transition cursor-pointer"><X className="w-5 h-5" /></button>
+            </div>
+            {deepLoading || deepDive.loading ? (
+              <div className="p-16 flex justify-center text-slate-400"><Loader2 className="w-7 h-7 animate-spin" /></div>
+            ) : (
+              <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="bg-blue-50/60 p-4 rounded-xl border border-blue-100">
+                    <span className="text-xs font-semibold text-blue-800 block">מדד עקביות (12 ח' אחרונות)</span>
+                    <div className="flex items-baseline gap-2 mt-1">
+                      <span className="text-2xl font-extrabold text-blue-900">{deepWinRate?.wins} מתוך {deepWinRate?.total}</span>
+                      <span className="text-xs font-bold text-blue-700">חודשים ניצחה את השוק</span>
+                    </div>
+                    <p className="text-[11px] text-blue-600/80 mt-1">תשואה חודשית גבוהה מממוצע הקטגוריה</p>
+                  </div>
+                  <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <span className="text-xs font-semibold text-slate-500 block">מדד שארפ (Sharpe)</span>
+                    <div className="mt-1"><span className="text-2xl font-extrabold text-slate-900">{deepDive.sharpeRatio ?? '—'}</span></div>
+                    <p className="text-[11px] text-slate-400 mt-1">תשואה מתואמת סיכון</p>
+                  </div>
+                  <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <span className="text-xs font-semibold text-slate-500 block">דמי ניהול ממוצעים</span>
+                    <div className="mt-1"><span className="text-2xl font-extrabold text-slate-900">{deepDive.avgMgmtFee}</span></div>
+                    <p className="text-[11px] text-slate-400 mt-1">חשיפת מניות {deepDive.exposures?.stocks} • חו"ל {deepDive.exposures?.foreign}</p>
+                  </div>
+                </div>
+
+                <div className="border border-slate-200 rounded-xl overflow-hidden">
+                  <div className="bg-slate-50 px-4 py-2.5 border-b border-slate-200 flex items-center gap-2">
+                    <Trophy className="w-4 h-4 text-amber-500" />
+                    <h3 className="text-sm font-bold text-slate-800">פירוק תשואה חודש-בחודש מול ממוצע הקטגוריה</h3>
+                  </div>
+                  <table className="w-full text-right text-sm">
+                    <thead>
+                      <tr className="bg-white border-b border-slate-200 text-xs text-slate-500 font-semibold">
+                        <th className="py-2.5 px-4">חודש</th>
+                        <th className="py-2.5 px-3 text-center">תשואת הקופה</th>
+                        <th className="py-2.5 px-3 text-center">ממוצע קטגוריה</th>
+                        <th className="py-2.5 px-3 text-center">פער (אלפא)</th>
+                        <th className="py-2.5 px-4 text-center hidden sm:table-cell">תוצאה</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {(deepDive.monthlyHistory || []).map((m) => {
+                        const diff = m.fundReturn != null && m.catAvg != null ? m.fundReturn - m.catAvg : null;
+                        const win = diff != null && diff >= 0;
+                        return (
+                          <tr key={m.month} className={win ? 'bg-emerald-50/40' : 'bg-rose-50/30'}>
+                            <td className="py-2.5 px-4 font-mono text-xs text-slate-600">{m.month}</td>
+                            <td className="py-2.5 px-3 text-center font-mono text-xs font-bold text-slate-900">{pct(m.fundReturn)}</td>
+                            <td className="py-2.5 px-3 text-center font-mono text-xs text-slate-500">{pct(m.catAvg)}</td>
+                            <td className={`py-2.5 px-3 text-center font-mono text-xs font-bold ${diff == null ? 'text-slate-400' : diff >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>{pct(diff, true)}</td>
+                            <td className="py-2.5 px-4 text-center hidden sm:table-cell">
+                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${win ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>{win ? 'ניצחה' : 'פיגרה'}</span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* RENAME MODAL */}
+      {renaming && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm"
+          onClick={() => setRenaming(null)}>
+          <form onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); doRename(); }}
+            className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-sm p-5">
+            <div className="flex items-center gap-2 mb-1">
+              <Pencil className="w-4 h-4 text-slate-500" />
+              <h3 className="text-sm font-bold text-slate-900">עריכת שם הקופה</h3>
+            </div>
+            <p className="text-[11px] text-slate-400 mb-3 truncate">{renaming.fund.name} · קוד {renaming.fund.code}</p>
+            <input autoFocus value={renaming.value}
+              onChange={(e) => setRenaming({ ...renaming, value: e.target.value })}
+              className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-slate-500" />
+            <div className="flex gap-2 mt-4">
+              <button type="submit" disabled={rowBusy || !renaming.value.trim()}
+                className="flex-1 bg-slate-900 text-amber-400 rounded-lg py-2.5 text-sm font-bold hover:bg-slate-800 transition cursor-pointer disabled:opacity-60">
+                {rowBusy ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : 'שמור'}
+              </button>
+              <button type="button" onClick={() => setRenaming(null)}
+                className="px-4 border border-slate-200 rounded-lg text-sm font-bold text-slate-600 hover:bg-slate-50 transition cursor-pointer">ביטול</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* REMOVE CONFIRM */}
+      {removing && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm"
+          onClick={() => setRemoving(null)}>
+          <div onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-sm p-5">
+            <div className="flex items-center gap-2 mb-1">
+              <Trash2 className="w-4 h-4 text-rose-600" />
+              <h3 className="text-sm font-bold text-slate-900">הסרת קופה מהתיק</h3>
+            </div>
+            <p className="text-xs text-slate-500 mt-2">להסיר את <strong className="text-slate-800">{removing.nickname || removing.name}</strong> מהמעקב? פעולה זו אינה מוחקת היסטוריה — תוכל להוסיף אותה שוב בכל עת.</p>
+            <div className="flex gap-2 mt-4">
+              <button onClick={doRemove} disabled={rowBusy}
+                className="flex-1 bg-rose-600 text-white rounded-lg py-2.5 text-sm font-bold hover:bg-rose-700 transition cursor-pointer disabled:opacity-60">
+                {rowBusy ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : 'הסר'}
+              </button>
+              <button onClick={() => setRemoving(null)}
+                className="px-4 border border-slate-200 rounded-lg text-sm font-bold text-slate-600 hover:bg-slate-50 transition cursor-pointer">ביטול</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------- תפריט ⋯ לשורה/כרטיס: ערוך שם / הסר ----------
+// מיקום fixed (מחושב מהכפתור) כדי לא להיחתך ע"י overflow של הטבלה.
+function RowMenu({ onRename, onRemove }) {
+  const [pos, setPos] = useState(null); // {top, left} או null (סגור)
+  const btnRef = useRef(null);
+  const stop = (e) => e.stopPropagation();
+  const toggle = (e) => {
+    stop(e);
+    if (pos) { setPos(null); return; }
+    const r = btnRef.current.getBoundingClientRect();
+    setPos({ top: r.bottom + 4, left: Math.max(8, r.right - 144) });
+  };
+  return (
+    <div className="inline-block" onClick={stop}>
+      <button ref={btnRef} onClick={toggle} title="אפשרויות"
+        className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer">
+        <MoreVertical className="w-4 h-4" />
+      </button>
+      {pos && (
+        <>
+          <div className="fixed inset-0 z-[55]" onClick={(e) => { stop(e); setPos(null); }} />
+          <div className="fixed z-[56] w-36 bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden py-1"
+            style={{ top: pos.top, left: pos.left }}>
+            <button onClick={(e) => { stop(e); setPos(null); onRename(); }}
+              className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer">
+              <Pencil className="w-3.5 h-3.5" /> ערוך שם
+            </button>
+            <button onClick={(e) => { stop(e); setPos(null); onRemove(); }}
+              className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 transition cursor-pointer">
+              <Trash2 className="w-3.5 h-3.5" /> הסר מהתיק
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ---------- בחירת טווחי הזמן שמוצגים להשוואה ----------
+function TimeframePicker({ selected, onToggle }) {
+  const [pos, setPos] = useState(null); // {top, left} או null (סגור)
+  const btnRef = useRef(null);
+  const toggle = () => {
+    if (pos) { setPos(null); return; }
+    const r = btnRef.current.getBoundingClientRect();
+    setPos({ top: r.bottom + 4, left: Math.max(8, Math.min(r.left, window.innerWidth - 200)) });
+  };
+  return (
+    <div className="inline-block flex-shrink-0">
+      <button ref={btnRef} onClick={toggle} aria-expanded={!!pos} title="בחירת טווחי זמן להשוואה"
+        className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border transition cursor-pointer ${
+          pos ? 'bg-slate-100 border-slate-300 text-slate-900' : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'}`}>
+        <SlidersHorizontal className="w-3.5 h-3.5" />
+        <span>טווחים</span>
+        {!isDefaultTimeframes(selected) && <span className="text-[10px] font-bold bg-slate-900 text-amber-400 rounded-full px-1.5">{selected.length}</span>}
+      </button>
+      {pos && (
+        <>
+          <div className="fixed inset-0 z-[55]" onClick={() => setPos(null)} />
+          <div className="fixed z-[56] w-48 bg-white border border-slate-200 rounded-xl shadow-lg py-2"
+            style={{ top: pos.top, left: pos.left }} dir="rtl">
+            <div className="px-3 pb-1.5 text-[11px] font-bold text-slate-500">טווחים להשוואה</div>
+            {TIMEFRAMES.map((t) => {
+              const on = selected.includes(t.key);
+              const last = on && selected.length === 1;
+              return (
+                <label key={t.key} title={last ? 'צריך להשאיר לפחות טווח אחד' : undefined}
+                  className={`flex items-center gap-2 px-3 py-1.5 text-xs text-slate-700 ${last ? 'opacity-60 cursor-not-allowed' : 'hover:bg-slate-50 cursor-pointer'}`}>
+                  <input type="checkbox" checked={on} disabled={last} onChange={() => onToggle(t.key)}
+                    className="accent-slate-900 w-3.5 h-3.5" />
+                  {t.label}
+                </label>
+              );
+            })}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ---------- Mobile: portfolio fund card ----------
+function FundCard({ fund, timeframes, onCompare, onDeep, onSetJoin, onRename, onRemove }) {
+  return (
+    <div className="p-4 active:bg-slate-50 transition" onClick={onCompare}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="font-bold text-slate-900 text-sm">{fund.nickname || fund.name}</div>
+          <div className="text-[11px] text-slate-400 mt-0.5 truncate">{fund.company} • קוד: {fund.code}</div>
+        </div>
+        <div className="flex items-center gap-1 flex-shrink-0">
+          <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full">{fund.type}</span>
+          <RowMenu align="left" onRename={onRename} onRemove={onRemove} />
+        </div>
+      </div>
+      <div className="grid grid-cols-3 gap-2 mt-3">
+        {timeframes.map((tf) => {
+          const v = fund.returns[tf.key];
+          const isYtd = tf.key === 'ytd';
+          return (
+            <div key={tf.key} className="bg-slate-50 rounded-lg px-2 py-1.5 text-center">
+              <div className="text-[10px] text-slate-400 font-medium">{tf.label}</div>
+              <div className={`font-mono text-xs font-bold ${v == null ? 'text-slate-300' : isYtd ? 'text-emerald-700' : v < 0 ? 'text-rose-600' : 'text-slate-800'}`}>{pct(v, isYtd)}</div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-3 bg-indigo-50 border border-indigo-100 rounded-lg px-3 py-2 flex items-center justify-between gap-2" onClick={(e) => e.stopPropagation()}>
+        <label className="flex items-center gap-1.5 text-[11px] text-indigo-900 font-semibold">
+          <Calendar className="w-3.5 h-3.5 text-indigo-500" /> הצטרפות:
+          <input type="month" value={ymToInput(fund.joinDate)} max="2026-12"
+            onChange={(e) => onSetJoin(e.target.value)}
+            className="bg-white border border-indigo-200 rounded px-1.5 py-0.5 text-[11px] text-indigo-900" />
+        </label>
+        {fund.returnSinceJoin != null ? (
+          <div className="text-left">
+            <div className="text-[9px] text-indigo-400 font-medium">מאז הצטרפות</div>
+            <div className={`font-mono text-sm font-black ${fund.returnSinceJoin >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>{pct(fund.returnSinceJoin, true)}</div>
+          </div>
+        ) : <span className="text-[10px] text-indigo-400">הגדר מועד</span>}
+      </div>
+      <div className="flex gap-2 mt-3" onClick={(e) => e.stopPropagation()}>
+        <button onClick={onCompare} className="flex-1 inline-flex items-center justify-center gap-1 text-xs font-bold py-2.5 rounded-lg bg-slate-900 text-amber-400 active:bg-slate-800 cursor-pointer">📊 השוואה</button>
+        <button onClick={onDeep} className="flex-1 inline-flex items-center justify-center gap-1 text-xs font-bold py-2.5 rounded-lg border border-slate-200 bg-white text-slate-700 active:bg-slate-50 cursor-pointer">🔍 פירוט</button>
+      </div>
+    </div>
+  );
+}
+
+// ---------- Mobile: category comparison full-screen sheet ----------
+function MobileCompareSheet({ focusedFund, peers, loading, timeframes, sortKey, setSortKey, averages, topId, peerCount, onClose }) {
+  const tfs = timeframes || TIMEFRAMES;
+  const tf = tfs.find((t) => t.key === sortKey);
+  return (
+    <div className="md:hidden fixed inset-0 z-50 bg-slate-100 flex flex-col" dir="rtl">
+      <div className="bg-white border-b border-slate-200 p-4 flex items-start justify-between gap-2 flex-shrink-0">
+        <div className="min-w-0">
+          {focusedFund ? (
+            <>
+              <div className="text-[11px] text-slate-500 truncate">{focusedFund.category} · {peerCount} קופות</div>
+              <h2 className="text-base font-extrabold text-slate-900 truncate">{focusedFund.name}</h2>
+            </>
+          ) : <div className="h-8" />}
+        </div>
+        <button onClick={onClose} className="flex-shrink-0 text-slate-500 bg-slate-100 border border-slate-200 w-9 h-9 rounded-lg flex items-center justify-center active:bg-slate-200 cursor-pointer"><X className="w-5 h-5" /></button>
+      </div>
+
+      <div className="bg-white border-b border-slate-200 px-3 py-2 flex gap-1.5 overflow-x-auto flex-shrink-0">
+        {tfs.map((t) => (
+          <button key={t.key} onClick={() => setSortKey(t.key)}
+            className={`whitespace-nowrap text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-1 flex-shrink-0 cursor-pointer ${sortKey === t.key ? (t.key === 'sinceJoin' ? 'bg-indigo-600 text-white' : 'bg-slate-900 text-amber-400') : 'bg-slate-100 text-slate-600'}`}>
+            {sortKey === t.key && <span>✓</span>}{t.label}
+          </button>
+        ))}
+      </div>
+
+      {loading || !focusedFund ? (
+        <div className="flex-1 flex items-center justify-center text-slate-400"><Loader2 className="w-7 h-7 animate-spin" /></div>
+      ) : (
+        <div className="flex-1 overflow-y-auto p-3 space-y-2">
+          <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 flex items-center justify-between">
+            <span className="text-xs font-bold text-amber-900">ממוצע הקבוצה · {tf?.label}</span>
+            <span className="font-mono text-sm font-black text-amber-900">{pct(averages[sortKey])}</span>
+          </div>
+          {peers.map((fund, i) => (
+            <PeerCard key={fund.id} fund={fund} rank={i + 1} isTop={fund.id === topId} sortKey={sortKey} avg={averages[sortKey]} />
+          ))}
+          <p className="text-center text-[11px] text-slate-400 pt-2">נתוני תשואות רשמיים מגמל-נט</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PeerCard({ fund, rank, isTop, sortKey, avg }) {
+  const v = fund.returns[sortKey];
+  const gap = v != null && avg != null ? v - avg : null;
+  const mine = fund.isOwned;
+  return (
+    <div className={`rounded-xl border p-3 flex items-center justify-between gap-3 ${mine ? 'bg-blue-50 border-blue-300' : 'bg-white border-slate-200'}`}>
+      <div className="flex items-center gap-2.5 min-w-0">
+        <div className="w-7 flex-shrink-0 text-center">{isTop ? <span className="text-lg">🥇</span> : <span className="text-sm font-bold text-slate-400">{rank}</span>}</div>
+        <div className="min-w-0">
+          <div className="font-bold text-slate-900 text-sm truncate flex items-center gap-1.5">
+            <span className="truncate">{fund.name}</span>
+            {mine && <span className="text-[9px] bg-blue-600 text-white font-bold px-1.5 py-0.5 rounded flex-shrink-0">שלי</span>}
+          </div>
+          <div className="text-[11px] text-slate-400 truncate">{fund.company}</div>
+        </div>
+      </div>
+      <div className="text-left flex-shrink-0">
+        <div className={`font-mono text-base font-black ${v == null ? 'text-slate-300' : v < 0 ? 'text-rose-600' : 'text-slate-900'}`}>{pct(v)}</div>
+        {gap != null && <div className={`text-[11px] font-bold ${gap >= 0 ? 'text-emerald-600' : 'text-rose-500'}`}>{pct(gap, true)} מהממוצע</div>}
+      </div>
+    </div>
+  );
+}
+
+function KpiCard({ tone, value, title, sub, note, Icon, active, onClick }) {
+  const map = {
+    emerald: ['text-emerald-700', 'text-emerald-600', 'bg-emerald-50 text-emerald-600', 'ring-emerald-400'],
+    amber: ['text-amber-600', 'text-amber-600', 'bg-amber-50 text-amber-600', 'ring-amber-400'],
+    rose: ['text-rose-600', 'text-rose-600', 'bg-rose-50 text-rose-600', 'ring-rose-400'],
+  }[tone];
+  return (
+    <button type="button" onClick={onClick} aria-pressed={active}
+      className={`text-right w-full bg-white p-4 rounded-xl border shadow-sm flex items-center justify-between transition cursor-pointer hover:border-slate-300 ${active ? `ring-2 ${map[3]} border-transparent` : 'border-slate-200'}`}>
+      <div>
+        <span className="text-xs font-medium text-slate-500 block">{title}</span>
+        <div className="flex items-baseline gap-2 mt-1">
+          <span className={`text-2xl font-bold ${map[0]}`}>{value}</span>
+          <span className={`text-xs font-medium ${map[1]}`}>{sub}</span>
+        </div>
+        <p className="text-[11px] text-slate-400 mt-1">{note}</p>
+        <p className={`text-[10px] font-semibold mt-1 ${active ? map[1] : 'text-slate-400'}`}>
+          {active ? '✓ מסונן — לחץ לביטול' : 'לחץ לסינון הרשימה'}
+        </p>
+      </div>
+      <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${map[2]}`}><Icon className="w-5 h-5" /></div>
+    </button>
+  );
+}

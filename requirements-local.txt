@@ -1,0 +1,6 @@
+# תלויות ההתקנה המקומית (install.sh / install.ps1) — בלי Supabase ובלי Node.
+# ה-frontend מגיע בנוי מראש (frontend/dist) והשרת מגיש אותו בעצמו.
+fastapi>=0.110
+requests>=2.31
+python-dotenv>=1.0
+uvicorn>=0.29

@@ -1,0 +1,35 @@
+name: Tests
+
+# שער בדיקות: רץ על כל push ל-main ועל כל PR. מריץ את הסוויטה המהירה בלבד
+# (unit + integration, אופליין) — בלי רשת ובלי secrets. אדום = חוסם מיזוג.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - name: Run backend fast suite
+        run: python -m pytest   # pytest.ini מדיר את בדיקות ה-live כברירת מחדל
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - name: Run frontend tests (Vitest)
+        run: npm test
+        working-directory: frontend

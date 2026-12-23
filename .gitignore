@@ -1,0 +1,18 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.db
+.streamlit/secrets.toml
+frontend/node_modules/
+frontend/dist/
+.env
+backend/.env
+frontend/.env
+
+# קונפיג מקומי של כלים (IDE/Claude) — לא חלק מהאפליקציה
+.claude/
+.vercel/
+
+# חבילת ההתקנה (tools/build_package.py)
+build/

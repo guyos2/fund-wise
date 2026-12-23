@@ -1,0 +1,311 @@
+"""בדיקות אינטגרציה ל-backend/main.py דרך FastAPI TestClient — ללא רשת.
+
+מזריקים datasource מזויף (רשומות קנויות) + storage מזויף (תיק קנוי) + עוקפים את
+האימות, כך שהבדיקות דטרמיניסטיות ומהירות. מאמתות את *התנהגות ה-endpoints*:
+מבנה התשובה, המספרים הנגזרים (ממוצע קטגוריה, מאז-הצטרפות, win-rate) ואכיפת אימות.
+"""
+import datetime
+import os
+import sys
+
+import pytest
+
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, _ROOT)
+# ברירות מחדל בטוחות אם קובץ זה הוא הראשון שמייבא main (בלי .env / בלי רשת):
+os.environ.setdefault("STORAGE_BACKEND", "local")
+os.environ.setdefault("FUNDS_DB_PATH", "/tmp/test_api_funds.db")
+os.environ.setdefault("DATA_SOURCE", "live")
+os.environ.setdefault("AUTH_MODE", "supabase")  # הבדיקות כאן מכסות את מצב ההתחברות; local נבדק בנפרד
+
+from fastapi.testclient import TestClient  # noqa: E402
+from models import UserProduct            # noqa: E402
+
+LATEST = "202403"
+
+
+def _rec(fid, corp, ytd, m1=1.0):
+    return {
+        "FUND_ID": fid, "FUND_NAME": f"קרן {fid}", "MANAGING_CORPORATION": corp,
+        "REPORT_PERIOD": LATEST, "FUND_CLASSIFICATION": "השתלמות",
+        "SPECIALIZATION": "מניות", "SUB_SPECIALIZATION": "—",
+        "MONTHLY_YIELD": m1, "YEAR_TO_DATE_YIELD": ytd,
+        "YIELD_TRAILING_3_YRS": 30.0, "YIELD_TRAILING_5_YRS": 50.0,
+        "AVG_ANNUAL_MANAGEMENT_FEE": 0.5, "SHARPE_RATIO": 1.0, "STANDARD_DEVIATION": 8.0,
+        "STOCK_MARKET_EXPOSURE": 90.0, "FOREIGN_EXPOSURE": 60.0, "FOREIGN_CURRENCY_EXPOSURE": 55.0,
+        "CURRENT_DATE": "2024-04-01",
+    }
+
+
+# 3 קרנות gemel באותה קבוצת השוואה (חברות מרכזיות). ממוצע YTD = (10+6+2)/3 = 6.0.
+PERIOD_RECORDS = {
+    "gemel": [_rec("100", "מגדל", 10.0), _rec("200", "הראל", 6.0), _rec("300", "כלל", 2.0)],
+    "pensia": [],
+}
+
+
+def _hist(fid, monthly):
+    out, p = [], 202401
+    for y in monthly:
+        out.append({"FUND_ID": fid, "REPORT_PERIOD": str(p), "MONTHLY_YIELD": y})
+        p += 1
+    return out
+
+
+HIST = {
+    ("gemel", "100"): _hist("100", [1.0, 2.0, 3.0, 1.0]),
+    ("gemel", "200"): _hist("200", [0.5, 1.0, 0.5, 1.0]),
+    ("gemel", "300"): _hist("300", [0.0, 0.5, 0.0, 0.5]),
+}
+
+
+class FakeStore:
+    """תיק קנוי: המשתמש u1 מחזיק את קרן gemel-100, מועד הצטרפות 202401."""
+    def __init__(self):
+        self._p = [UserProduct(id="p1", user_id="u1", dataset="gemel",
+                               fund_id="100", nickname="שלי", join_date="202401")]
+
+    def get_user_products(self, uid):
+        return [p for p in self._p if p.user_id == uid]
+
+
+@pytest.fixture
+def main_mod(monkeypatch):
+    from backend import main
+    monkeypatch.setattr(main.datasource, "latest_period", lambda ds: LATEST)
+    monkeypatch.setattr(main.datasource, "period_records", lambda ds, period: list(PERIOD_RECORDS.get(ds, [])))
+    monkeypatch.setattr(main.datasource, "fund_history", lambda ds, fid: list(HIST.get((ds, fid), [])))
+    monkeypatch.setattr(main.datasource, "fund_histories",
+                        lambda ds, ids: {f: list(HIST.get((ds, f), [])) for f in ids})
+    monkeypatch.setattr(main.datasource, "data_updated_at", lambda ds: datetime.datetime(2024, 4, 1))
+    monkeypatch.setattr(main, "store", FakeStore())
+    main._latest.cache_clear()
+    main._period_quotes.cache_clear()
+    main._rolling_year.cache_clear()
+    main._hist_cache.clear()
+    yield main
+    main.app.dependency_overrides.clear()
+    main._latest.cache_clear()
+    main._period_quotes.cache_clear()
+    main._rolling_year.cache_clear()
+    main._hist_cache.clear()
+
+
+@pytest.fixture
+def client(main_mod):
+    main_mod.app.dependency_overrides[main_mod.current_user] = lambda: {"id": "u1", "email": "t@t"}
+    return TestClient(main_mod.app)
+
+
+# ---------------------------------------------------------------- auth ----
+def test_watchlist_requires_auth(main_mod):
+    main_mod.app.dependency_overrides.clear()  # בלי עקיפה — האימות אמור לדחות
+    r = TestClient(main_mod.app).get("/api/watchlist")  # בלי Authorization
+    assert r.status_code == 401
+
+
+def test_meta_is_public(client):
+    r = client.get("/api/meta")
+    assert r.status_code == 200
+    assert r.json()["gemel"]["period"] == LATEST
+
+
+# ------------------------------------------------------------ watchlist ----
+def test_watchlist_returns_owned_with_derived_numbers(client):
+    r = client.get("/api/watchlist")
+    assert r.status_code == 200
+    data = r.json()
+    assert len(data) == 1
+    f = data[0]
+    assert f["fund_id"] == "100" and f["nickname"] == "שלי"
+    assert f["returns"]["ytd"] == 10.0
+    assert f["catAvgYtd"] == 6.0           # (10+6+2)/3
+    assert f["peerCount"] == 3
+    assert f["returnSinceJoin"] is not None and f["returnSinceJoin"] > 0
+    assert f["joinDate"] == "202401"
+
+
+# ------------------------------------------------------------- category ----
+def test_category_returns_focused_and_sorted_peers(client):
+    r = client.get("/api/category/gemel/100")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["focused"]["fund_id"] == "100"
+    assert len(body["peers"]) == 3
+    assert body["joinDate"] == "202401"
+    # כל מתחרה מקבל תשואה "מאז הצטרפות" (מועד ההצטרפות של הקופה הממוקדת)
+    assert all("sinceJoin" in p["returns"] for p in body["peers"])
+
+
+def test_category_404_for_unknown_fund(client):
+    assert client.get("/api/category/gemel/999").status_code == 404
+
+
+# ------------------------------------------------------------- deepdive ----
+def test_deepdive_winrate_and_monthly(client):
+    r = client.get("/api/deepdive/gemel/100")
+    assert r.status_code == 200
+    d = r.json()
+    # קרן 100 מנצחת את ממוצע הקטגוריה בכל 4 החודשים.
+    assert d["winRate"] == {"wins": 4, "total": 4}
+    assert len(d["monthlyHistory"]) == 4
+    assert "exposures" in d
+
+
+# --------------------------------------------------------------- search ----
+def test_search_lists_funds(client):
+    r = client.get("/api/search", params={"q": "", "type": "הכל"})
+    assert r.status_code == 200
+    ids = {f["fund_id"] for f in r.json()}
+    assert {"100", "200", "300"} <= ids
+
+
+def test_search_filters_by_type(client):
+    r = client.get("/api/search", params={"q": "", "type": "קרן פנסיה"})
+    assert r.status_code == 200
+    assert r.json() == []  # אין קרנות פנסיה בנתונים הקנויים
+
+
+# --------------------------------------------------------- email-prefs ----
+def test_email_prefs_requires_auth(main_mod):
+    main_mod.app.dependency_overrides.clear()
+    assert TestClient(main_mod.app).get("/api/email-prefs").status_code == 401
+
+
+def test_get_email_prefs(client, main_mod, monkeypatch):
+    monkeypatch.setattr(main_mod.prefs, "get_prefs", lambda uid: {"monthly_reminder": True})
+    r = client.get("/api/email-prefs")
+    assert r.status_code == 200 and r.json() == {"monthly_reminder": True}
+
+
+def test_put_email_prefs_persists(client, main_mod, monkeypatch):
+    calls = []
+    monkeypatch.setattr(main_mod.prefs, "set_reminder", lambda uid, val: calls.append((uid, val)))
+    r = client.put("/api/email-prefs", json={"monthly_reminder": True})
+    assert r.status_code == 200 and r.json() == {"monthly_reminder": True}
+    assert calls == [("u1", True)]
+
+
+# --------------------------------------------------------- unsubscribe ----
+def test_unsubscribe_flips_flag(client, main_mod, monkeypatch):
+    seen = []
+    monkeypatch.setattr(main_mod.prefs, "unsubscribe_by_token",
+                        lambda tok: seen.append(tok) or True)
+    r = client.get("/api/unsubscribe", params={"token": "abc"})
+    assert r.status_code == 200 and "הוסרת בהצלחה" in r.text
+    assert seen == ["abc"]
+
+
+def test_unsubscribe_unknown_token(client, main_mod, monkeypatch):
+    monkeypatch.setattr(main_mod.prefs, "unsubscribe_by_token", lambda tok: False)
+    r = client.get("/api/unsubscribe", params={"token": "nope"})
+    assert r.status_code == 200 and "אינו תקף" in r.text
+
+
+def test_unsubscribe_post_oneclick(client, main_mod, monkeypatch):
+    monkeypatch.setattr(main_mod.prefs, "unsubscribe_by_token", lambda tok: True)
+    r = client.post("/api/unsubscribe", params={"token": "abc"})
+    assert r.status_code == 200 and r.json() == {"ok": True}
+
+
+if __name__ == "__main__":
+    sys.exit(pytest.main([__file__, "-v"]))
+
+
+# ---------------------------------------------------------- local mode ----
+class FakeLocalStore(FakeStore):
+    """כמו FakeStore, עם פרופילים — כדי לבדוק את איתור/יצירת המשתמש המקומי."""
+    def __init__(self, users=None):
+        super().__init__()
+        self.users = list(users or [])
+
+    def list_users(self):
+        return list(self.users)
+
+    def create_user(self, name):
+        uid = len(self.users) + 1
+        self.users.append((uid, name))
+        return uid
+
+
+@pytest.fixture
+def local_mod(main_mod, monkeypatch):
+    monkeypatch.setattr(main_mod.config, "AUTH_MODE", "local")
+    monkeypatch.setattr(main_mod.config, "LOCAL_USER_NAME", "local")
+    return main_mod
+
+
+def test_local_mode_needs_no_token(local_mod, monkeypatch):
+    st = FakeLocalStore(users=[(7, "local")])
+    st._p[0].user_id = 7
+    monkeypatch.setattr(local_mod, "store", st)
+    r = TestClient(local_mod.app).get("/api/watchlist")  # בלי Authorization
+    assert r.status_code == 200
+    assert [f["nickname"] for f in r.json()] == ["שלי"]
+
+
+def test_local_mode_creates_profile_once(local_mod, monkeypatch):
+    st = FakeLocalStore()
+    monkeypatch.setattr(local_mod, "store", st)
+    c = TestClient(local_mod.app)
+    assert c.get("/api/watchlist").status_code == 200
+    assert c.get("/api/watchlist").status_code == 200
+    assert st.users == [(1, "local")]
+
+
+def test_local_mode_email_prefs_disabled(local_mod, monkeypatch):
+    monkeypatch.setattr(local_mod, "store", FakeLocalStore())
+    monkeypatch.setattr(local_mod.prefs, "get_prefs", lambda uid: pytest.fail("prefs נקרא במצב local"))
+    c = TestClient(local_mod.app)
+    assert c.get("/api/email-prefs").json() == {"monthly_reminder": False}
+    assert c.put("/api/email-prefs", json={"monthly_reminder": True}).status_code == 404
+
+
+# ------------------------------------------------------------- refresh ----
+def test_refresh_only_in_local_mode(client):
+    assert client.post("/api/refresh").status_code == 404
+
+
+def test_refresh_clears_caches_and_returns_meta(local_mod, monkeypatch):
+    monkeypatch.setattr(local_mod, "store", FakeLocalStore())
+    monkeypatch.setattr(local_mod, "_last_refresh", 0.0)
+    local_mod._hist_cache[("gemel", "stale")] = []
+    r = TestClient(local_mod.app).post("/api/refresh")
+    assert r.status_code == 200
+    assert r.json()["gemel"]["period"] == LATEST
+    assert ("gemel", "stale") not in local_mod._hist_cache
+
+
+def test_refresh_is_throttled(local_mod, monkeypatch):
+    monkeypatch.setattr(local_mod, "store", FakeLocalStore())
+    monkeypatch.setattr(local_mod, "_last_refresh", 0.0)
+    c = TestClient(local_mod.app)
+    assert c.post("/api/refresh").status_code == 200
+    local_mod._hist_cache[("gemel", "kept")] = []
+    assert c.post("/api/refresh").status_code == 200  # מיד שוב — לא מנקה
+    assert ("gemel", "kept") in local_mod._hist_cache
+
+
+
+
+# ---------------------------------------------------------------- y1 ----
+def test_rolling_year_and_category_avg(client, main_mod, monkeypatch):
+    """y1 = מכפלת 12 הדוחות החודשיים האחרונים; קרן שחסרה בחודש אחד → None."""
+    def period_records(ds, period):
+        recs = [_rec("100", "מגדל", 10.0, m1=1.0), _rec("200", "הראל", 6.0, m1=0.0)]
+        if period != "202312":  # קרן 300 לא דיווחה באחד מ-12 החודשים
+            recs.append(_rec("300", "כלל", 2.0, m1=2.0))
+        return recs if ds == "gemel" else []
+    monkeypatch.setattr(main_mod.datasource, "period_records", period_records)
+    main_mod._period_quotes.cache_clear()
+    main_mod._rolling_year.cache_clear()
+
+    assert main_mod._rolling_year("gemel") == {"100": 12.68, "200": 0.0, "300": None}
+    w = client.get("/api/watchlist").json()[0]
+    assert w["returns"]["y1"] == 12.68
+    assert w["catAvgY1"] == 6.34  # ממוצע של 12.68 ו-0.0 (קרן 300 בלי נתון לא נספרת)
+
+
+def test_prev_period_wraps_year(main_mod):
+    assert main_mod._prev_period("202501") == "202412"
+    assert main_mod._prev_period("202411") == "202410"

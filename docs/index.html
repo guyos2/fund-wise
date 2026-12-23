@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>גמלע Wise · לדעת איפה הכסף שלך עומד</title>
+  <meta name="description" content="השוואה חודשית של קרן ההשתלמות, הגמל והפנסיה שלך מול כל הקופות באותו מסלול. התקנה לוקאלית ופרטית, חינם, בלי חשבון." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --ink: #0f172a; --ink-2: #334155; --muted: #64748b; --line: #e2e8f0;
+      --bg: #f1f5f9; --card: #ffffff; --amber: #fbbf24; --amber-ink: #78350f;
+      --green: #047857; --green-bg: #d1fae5; --yellow: #b45309; --yellow-bg: #fef3c7;
+      --red: #be123c; --red-bg: #ffe4e6;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Heebo", system-ui, -apple-system, "Segoe UI", sans-serif;
+           color: var(--ink); background: var(--bg); line-height: 1.6; }
+    a { color: inherit; }
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+
+    /* header */
+    header { padding: 18px 0; }
+    header .wrap { display: flex; align-items: center; justify-content: space-between; }
+    .logo { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; text-decoration: none; }
+    .logo i { width: 36px; height: 36px; border-radius: 10px; background: var(--ink); color: var(--amber);
+              display: grid; place-items: center; font-style: normal; font-weight: 900; font-size: 18px; }
+    .gh { font-size: 14px; font-weight: 600; color: var(--ink-2); text-decoration: none; }
+    .gh:hover { color: var(--ink); }
+
+    /* hero */
+    .hero { display: grid; grid-template-columns: 1.1fr 1fr; gap: 48px; align-items: center; padding: 40px 0 64px; }
+    h1 { font-size: clamp(34px, 5vw, 52px); line-height: 1.15; font-weight: 900; margin: 0 0 16px; letter-spacing: -0.5px; }
+    .lead { font-size: 19px; color: var(--ink-2); margin: 0 0 28px; max-width: 32em; }
+    .ctas { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 14px 22px; border-radius: 12px;
+           font-weight: 800; font-size: 16px; text-decoration: none; transition: transform .1s, background .15s; }
+    .btn:active { transform: translateY(1px); }
+    .btn .bi { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .btn-primary { background: var(--ink); color: var(--amber); box-shadow: 0 8px 20px -8px rgba(15,23,42,.5); }
+    .btn-primary:hover { background: #1e293b; }
+    .btn-ghost { background: var(--card); color: var(--ink); border: 1px solid var(--line); }
+    .btn-ghost:hover { border-color: #cbd5e1; }
+    .note { font-size: 13px; color: var(--muted); margin-top: 14px; }
+
+    /* demo card */
+    .demo { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px;
+            box-shadow: 0 24px 48px -24px rgba(15,23,42,.25); }
+    .demo-h { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); font-weight: 600;
+              padding: 0 4px 10px; border-bottom: 1px solid var(--line); }
+    .row { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center;
+           padding: 12px 4px; border-bottom: 1px solid #f1f5f9; font-size: 14px; }
+    .row:last-child { border-bottom: 0; }
+    .row b { font-weight: 700; }
+    .row small { display: block; color: var(--muted); font-size: 12px; }
+    .gap { font-family: ui-monospace, Menlo, monospace; font-size: 13px; font-weight: 700; direction: ltr; unicode-bidi: isolate; }
+    .pill { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+    .top { background: var(--green-bg); color: var(--green); }
+    .avg { background: var(--yellow-bg); color: var(--yellow); }
+    .lag { background: var(--red-bg); color: var(--red); }
+    .demo-f { font-size: 11px; color: #94a3b8; text-align: center; padding-top: 8px; }
+
+    /* cost of the wrong fund */
+    .cost { background: var(--card); border: 1px solid var(--line); border-radius: 24px; padding: 40px;
+            box-shadow: 0 24px 48px -32px rgba(15,23,42,.3); }
+    .eyebrow { display: inline-block; font-size: 12px; font-weight: 800; letter-spacing: .3px; color: var(--amber-ink);
+               background: var(--yellow-bg); border-radius: 999px; padding: 4px 12px; margin-bottom: 12px; }
+    .cost h2 { margin-bottom: 8px; }
+    .cost .sub { margin: 0 0 28px; color: var(--ink-2); font-size: 17px; max-width: 40em; }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .stat { border: 1px solid var(--line); border-radius: 18px; padding: 24px; background: #f8fafc; }
+    .stat .what { font-size: 14px; font-weight: 700; color: var(--muted); }
+    .stat .num { font-size: clamp(36px, 5vw, 48px); font-weight: 900; color: var(--red); line-height: 1.1; margin: 6px 0 2px; }
+    .stat .num small { font-size: 18px; font-weight: 700; color: var(--ink-2); }
+    .stat .lbl { font-size: 14px; color: var(--ink-2); margin-bottom: 18px; }
+    .bar { display: grid; grid-template-columns: 92px 1fr auto; gap: 10px; align-items: center; font-size: 13px; margin-top: 8px; }
+    .bar .track { height: 12px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+    .bar .fill { height: 100%; border-radius: 999px; }
+    .bar.good .fill { background: linear-gradient(90deg, #10b981, #047857); }
+    .bar.bad .fill { background: linear-gradient(90deg, #fb7185, #be123c); }
+    .bar .amt { font-weight: 700; direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
+    .fine { font-size: 12px; color: var(--muted); margin: 20px 0 0; }
+
+    /* sections */
+    section { padding: 56px 0; }
+    h2 { font-size: 28px; font-weight: 900; margin: 0 0 24px; }
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 22px; }
+    .card .ic { width: 46px; height: 46px; border-radius: 13px; margin-bottom: 14px; display: grid; place-items: center;
+                color: var(--amber); background: linear-gradient(150deg, #1e293b 0%, #0f172a 70%);
+                box-shadow: inset 0 1px 0 rgba(255,255,255,.08), inset 0 0 0 1px rgba(251,191,36,.22),
+                            0 10px 18px -10px rgba(15,23,42,.6); }
+    .card .ic svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6;
+                    stroke-linecap: round; stroke-linejoin: round; }
+    .card { transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
+    .card:hover { transform: translateY(-2px); border-color: #cbd5e1; box-shadow: 0 16px 32px -20px rgba(15,23,42,.35); }
+    .card:hover .ic { box-shadow: inset 0 1px 0 rgba(255,255,255,.1), inset 0 0 0 1px rgba(251,191,36,.45),
+                                  0 12px 22px -10px rgba(15,23,42,.65); }
+    .card h3 { font-size: 17px; font-weight: 800; margin: 0 0 6px; }
+    .card p { margin: 0; color: var(--ink-2); font-size: 15px; }
+
+    /* install */
+    .install { background: var(--ink); color: #e2e8f0; border-radius: 24px; padding: 40px; }
+    .install h2 { color: #fff; }
+    .steps { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; margin-bottom: 24px; }
+    .step b { display: block; color: var(--amber); font-size: 14px; font-weight: 800; margin-bottom: 4px; }
+    .step p { margin: 0; font-size: 15px; color: #cbd5e1; }
+    .step a { color: #fff; }
+    .code { position: relative; background: #020617; border: 1px solid #1e293b; border-radius: 14px;
+            padding: 18px 88px 18px 20px; direction: ltr; text-align: left; }
+    .code pre { margin: 0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px;
+                line-height: 1.75; color: #e2e8f0; white-space: pre-wrap; word-break: break-all; }
+    .copy { position: absolute; top: 10px; right: 10px; background: #1e293b; color: #e2e8f0; border: 0;
+            border-radius: 8px; padding: 6px 12px; font: 600 12px "Heebo", sans-serif; cursor: pointer; }
+    .copy:hover { background: #334155; }
+    .after { margin: 20px 0 0; padding: 0 20px 0 0; font-size: 15px; color: #cbd5e1; }
+    .after li { margin: 4px 0; }
+    .after a { color: #fff; }
+    .tabs { display: inline-flex; gap: 4px; padding: 4px; margin: 0 0 24px; background: #1e293b; border-radius: 12px; }
+    .tab { border: 0; background: transparent; color: #cbd5e1; font: 700 14px "Heebo", sans-serif;
+           padding: 8px 18px; border-radius: 9px; cursor: pointer; }
+    .tab[aria-selected="true"] { background: var(--amber); color: var(--ink); }
+    .install[data-os="mac"] .only-win, .install[data-os="win"] .only-mac { display: none; }
+
+    footer { padding: 32px 0 48px; font-size: 13px; color: var(--muted); }
+    footer p { margin: 4px 0; }
+
+    @media (max-width: 860px) {
+      .hero { grid-template-columns: 1fr; gap: 32px; padding-top: 16px; }
+      .grid { grid-template-columns: 1fr 1fr; }
+      .steps { grid-template-columns: 1fr; }
+      .stats { grid-template-columns: 1fr; }
+      .cost { padding: 28px 20px; border-radius: 18px; }
+      .install { padding: 28px 20px; border-radius: 18px; }
+    }
+    @media (max-width: 520px) {
+      .grid { grid-template-columns: 1fr; }
+      .btn { width: 100%; justify-content: center; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <a class="logo" href="#"><i>ג</i>גמלע Wise</a>
+      <a class="gh" href="https://github.com/guyos2/fund-wise">GitHub ←</a>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="hero">
+      <div>
+        <h1>לדעת איפה הכסף שלך עומד.</h1>
+        <p class="lead">גמלע Wise מרכז את כל החסכונות שלך, מכל החברות, במסך אחד, ומשווה כל אחד מהם מול הקופות באותו מסלול.</p>
+        <div class="ctas">
+          <a class="btn btn-primary" href="#install"><svg class="bi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3"/><path d="m7 10 5 5 5-5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg>התקנה חינם</a>
+          <a class="btn btn-ghost" href="https://github.com/guyos2/fund-wise">קוד פתוח ב-GitHub</a>
+        </div>
+        <p class="note">התקנה לוקאלית ופרטית · בלי חשבון · בלי פרטים אישיים</p>
+      </div>
+
+      <div class="demo" aria-label="דוגמה לדשבורד">
+        <div class="demo-h"><span>הקופות שלי</span><span>מול ממוצע הקטגוריה · 12 חודשים</span></div>
+        <div class="row">
+          <div><b>קרן השתלמות</b><small>מסלול מניות · מקום 2 מתוך 11</small></div>
+          <span class="gap" style="color:var(--green)">+1.8%</span><span class="pill top">מוביל</span>
+        </div>
+        <div class="row">
+          <div><b>קרן פנסיה</b><small>גילאי 50 ומטה · מקום 6 מתוך 11</small></div>
+          <span class="gap" style="color:var(--yellow)">+0.2%</span><span class="pill avg">בממוצע</span>
+        </div>
+        <div class="row">
+          <div><b>קופת גמל</b><small>מסלול כללי · מקום 10 מתוך 11</small></div>
+          <span class="gap" style="color:var(--red)">−2.4%</span><span class="pill lag">בפיגור</span>
+        </div>
+        <div class="demo-f">נתונים להמחשה בלבד</div>
+      </div>
+    </div>
+
+    <section>
+      <div class="cost">
+        <span class="eyebrow">כמה זה עולה לך?</span>
+        <h2>הקופה הלא נכונה יכולה לעלות לך מאות אלפי שקלים.</h2>
+        <p class="sub">אותו סוג מוצר, אותו מסלול השקעה, רק חברה אחרת. ככה נראה הפער ב-5 השנים האחרונות בין הקופה המובילה לחלשה, בקרב החברות הגדולות.</p>
+        <div class="stats">
+          <div class="stat">
+            <div class="what">קרן השתלמות · מסלול מניות</div>
+            <div class="num">382,000 ₪ <small>הפסד</small></div>
+            <div class="lbl">על חיסכון של 800,000 ₪, תוך 5 שנים</div>
+            <div class="bar good"><span>הקופה המובילה</span><div class="track"><div class="fill" style="width:100%"></div></div><span class="amt">₪1,579,000</span></div>
+            <div class="bar bad"><span>הקופה החלשה</span><div class="track"><div class="fill" style="width:76%"></div></div><span class="amt">₪1,197,000</span></div>
+          </div>
+          <div class="stat">
+            <div class="what">קרן השתלמות · מסלול כללי</div>
+            <div class="num">133,000 ₪ <small>הפסד</small></div>
+            <div class="lbl">על חיסכון של 800,000 ₪, תוך 5 שנים</div>
+            <div class="bar good"><span>הקופה המובילה</span><div class="track"><div class="fill" style="width:100%"></div></div><span class="amt">₪1,178,000</span></div>
+            <div class="bar bad"><span>הקופה החלשה</span><div class="track"><div class="fill" style="width:89%"></div></div><span class="amt">₪1,046,000</span></div>
+          </div>
+        </div>
+        <p class="fine">חישוב לפי תשואה מצטברת ל-5 שנים של קרנות השתלמות אצל 11 החברות הגדולות, מנתוני גמל-נט של רשות שוק ההון (נכון ל-11/2026). הסכומים מעוגלים, וסכום הפתיחה להמחשה בלבד. תשואת עבר אינה מבטיחה תשואה עתידית.</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>למה זה שווה דקה בחודש</h2>
+      <div class="grid">
+        <div class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg></div><h3>הכל במסך אחד</h3>
+          <p>כל מוצרי החסכון במסך אחד, בלי לקפוץ בין אתרים ואפליקציות.</p></div>
+        <div class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M8 17v-3"/><path d="M13 17V9"/><path d="M18 17V5"/></svg></div><h3>דירוג ברור</h3>
+          <p>מוביל, בממוצע או בפיגור מול ממוצע הקטגוריה ב-12 החודשים האחרונים.</p></div>
+        <div class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></div><h3>פרטי לגמרי</h3>
+          <p>התקנה לוקאלית ופרטית. ללא הרשמה או פרטים. התיק אינו משותף עם אף גורם.</p></div>
+        <div class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 22h18"/><path d="M6 18v-7"/><path d="M10 18v-7"/><path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M12 2 20 7H4z"/></svg></div><h3>נתונים רשמיים, חינם</h3>
+          <p>ישירות מגמל-נט ופנסיה-נט של רשות שוק ההון. מתעדכן בכל חודש בלחיצה.</p></div>
+      </div>
+    </section>
+
+    <section id="install">
+      <div class="install" data-os="mac">
+        <h2>התקנה בפקודה אחת</h2>
+        <div class="tabs" role="tablist" aria-label="מערכת הפעלה">
+          <button class="tab" type="button" role="tab" data-tab="mac" aria-selected="true">Mac</button>
+          <button class="tab" type="button" role="tab" data-tab="win" aria-selected="false">Windows</button>
+        </div>
+        <div class="steps">
+          <div class="step"><b>1 · מדביקים את הפקודה לטרמינל</b>
+            <p>ההתקנה לוקחת כדקה.</p></div>
+          <div class="step"><b>2 · זהו</b>
+            <p class="only-mac">האפליקציה נפתחת בדפדפן. בפעם הבאה פותחים את <bdi dir="ltr">GemelWise</bdi> מתיקיית היישומים או מ-Spotlight.</p>
+            <p class="only-win">האפליקציה נפתחת בדפדפן. בפעם הבאה פותחים את <bdi dir="ltr">GemelWise</bdi> משולחן העבודה או מתפריט התחל.</p></div>
+        </div>
+        <div class="code only-mac">
+          <button class="copy" type="button" data-copy="cmd-mac">העתק</button>
+<pre id="cmd-mac">curl -fsSL https://raw.githubusercontent.com/guyos2/fund-wise/main/docs/install.sh | bash</pre>
+        </div>
+        <div class="code only-win">
+          <button class="copy" type="button" data-copy="cmd-win">העתק</button>
+<pre id="cmd-win">irm https://raw.githubusercontent.com/guyos2/fund-wise/main/docs/install.ps1 | iex</pre>
+        </div>
+        <ul class="after">
+          <li>נדרש Python להתקנה. אם הוא לא מותקן במחשב, ההתקנה מורידה עותק פרטי באופן אוטומטי.</li>
+          <li>מפתחים? הרצה מהקוד מוסברת ב-<a href="https://github.com/guyos2/fund-wise#readme">README</a>.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p>גמלע Wise הוא כלי מידע והשוואה המבוסס על נתונים ציבוריים של רשות שוק ההון, ביטוח וחיסכון. הוא <b>אינו ייעוץ השקעות</b>. לפני החלטה על ניוד כדאי להתייעץ עם בעל רישיון.</p>
+      <p>קוד פתוח · <a href="https://github.com/guyos2/fund-wise">github.com/guyos2/fund-wise</a></p>
+    </div>
+  </footer>
+
+  <script>
+    const install = document.querySelector('.install');
+    const setOs = (os) => {
+      install.dataset.os = os;
+      document.querySelectorAll('.tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === os)));
+    };
+    document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => setOs(t.dataset.tab)));
+    if (/win/i.test(navigator.userAgentData?.platform || navigator.platform || navigator.userAgent)) setOs('win');
+
+    document.querySelectorAll('[data-copy]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const text = document.getElementById(btn.dataset.copy).innerText.trim();
+        try {
+          await navigator.clipboard.writeText(text);
+          btn.textContent = 'הועתק ✓';
+        } catch {
+          btn.textContent = 'סמן והעתק ידנית';
+        }
+        setTimeout(() => { btn.textContent = 'העתק'; }, 2000);
+      });
+    });
+  </script>
+</body>
+</html>

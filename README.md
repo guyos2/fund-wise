@@ -1,1 +1,127 @@
-# fund-wise
+# מעקב קרנות פנסיוניות מול המתחרים
+
+כלי למעקב אחרי מוצרי החיסכון הפנסיוני שלך (קרן השתלמות, קופת גמל, קופת פיצויים,
+קרן פנסיה) ולהשוואת הביצועים שלהם מול קבוצת ההשוואה: קרנות מאותו סוג ומאותו מסלול
+השקעה אצל כל החברות.
+
+> ⚠️ הכלי מציג נתונים ציבוריים של רשות שוק ההון לצורכי מידע בלבד. הוא **אינו ייעוץ
+> השקעות** ואינו תחליף לייעוץ פנסיוני מורשה.
+
+## איך זה עובד
+
+- מוסיפים לתיק את הקרנות שלך מתוך קטלוג חי של כל הקרנות בשוק.
+- הדשבורד מציג תשואות בכל חלון (חודשי / מתחילת השנה / 3 שנים / 5 שנים), את הממוצע
+  של קבוצת ההשוואה, ומסמן קרנות שמובילות, בממוצע או מפגרות.
+- לכל קרן אפשר לפתוח השוואה מלאה מול המתחרים וניתוח מעמיק (תשואה מאז הצטרפות, win-rate חודשי).
+
+## התקנה (בפקודה אחת)
+
+לא צריך להתקין שום דבר מראש ולא צריך סיסמת מנהל.
+
+**Mac / Linux** (ב-Terminal):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/guyos2/fund-wise/main/docs/install.sh | bash
+```
+
+**Windows** (ב-PowerShell):
+
+```powershell
+irm https://raw.githubusercontent.com/guyos2/fund-wise/main/docs/install.ps1 | iex
+```
+
+ההתקנה:
+
+1. משתמשת ב-[uv](https://docs.astral.sh/uv) כדי להשיג Python. אם uv חסר, הוא מותקן בתיקיית
+   המשתמש. אם יש במחשב Python מתאים (3.10 ומעלה) משתמשים בו, ואם אין, uv מוריד עותק פרטי.
+   Node לא נדרש: הממשק מגיע בנוי מראש.
+2. מורידה את הגרסה האחרונה (נכס `gemelwise.zip` של ה-release `latest`, שנבנה אוטומטית
+   ב-`.github/workflows/release.yml` בכל push ל-main) ומתקינה את התלויות בסביבה פרטית.
+3. יוצרת קיצור דרך: `GemelWise` בתיקיית היישומים ב-Mac, בשולחן העבודה ובתפריט התחל ב-Windows.
+4. מפעילה את האפליקציה ופותחת אותה בדפדפן (`http://127.0.0.1:8765`).
+
+**עדכון:** מריצים את אותה פקודה שוב.
+
+**איפה הדברים נמצאים:**
+
+| מערכת | תיקייה |
+|-------|--------|
+| Mac | `~/Library/Application Support/GemelWise` |
+| Windows | `%LOCALAPPDATA%\GemelWise` |
+| Linux | `~/.local/share/gemelwise` |
+
+בתיקייה: `funds.db` (התיק שלך, SQLite), `server.log`, ותת-תיקייה `app` עם קוד האפליקציה.
+עדכון מחליף רק את `app`, כך שהתיק נשמר. לגיבוי מעתיקים את `funds.db`.
+
+**הסרה:** מוחקים את התיקייה שלמעלה ואת קיצור הדרך (`~/Applications/GemelWise.app` ב-Mac).
+אם השרת רץ, קודם עוצרים אותו: `python start.py stop` מתוך תיקיית `app` (עם ה-Python של
+`app/.venv`), או פשוט מפעילים מחדש את המחשב.
+
+במצב הזה:
+
+- **אין התחברות.** האפליקציה מיועדת למשתמש יחיד על המחשב שלו, והשרת מאזין רק ל-`127.0.0.1`.
+- **נתוני הקרנות נמשכים חי מ-data.gov.il.** אין צורך במפתח. הטעינה הראשונה של קבוצת
+  השוואה גדולה יכולה לקחת כמה שניות, ואחר כך היא נשמרת בזיכרון. כפתור "רענון" מושך מחדש.
+- תזכורות מייל לא זמינות (הן דורשות Supabase ו-Resend).
+
+## פיתוח (הרצה מהקוד)
+
+דרישות: **Python 3.12+** ו-**Node.js 20+**.
+
+```bash
+git clone https://github.com/guyos2/fund-wise.git
+cd fund-wise
+
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+(cd frontend && npm install)
+
+./run.sh
+```
+
+נפתח ב-http://localhost:5173 (Vite עם hot reload). ב-Windows: הפעל בנפרד
+`.venv\Scripts\python -m uvicorn backend.main:app --port 8000` ו-`cd frontend && npm run dev`.
+בהרצה מהקוד התיק נשמר ב-`funds.db` בתיקיית הפרויקט (לשינוי: `FUNDS_DB_PATH`).
+
+לבניית חבילת ההתקנה מקומית: `python tools/build_package.py` (נוצר `build/gemelwise.zip`).
+לבדיקת סקריפט ההתקנה מול החבילה המקומית:
+`GEMELWISE_ZIP_URL=$PWD/build/gemelwise.zip bash docs/install.sh`.
+
+## מקור הנתונים
+
+- **data.gov.il**: CKAN API חינמי של רשות שוק ההון, ביטוח וחיסכון.
+- Datasets: `gemelnet` (גמל/השתלמות/פיצויים) ו-`pensia-net` (פנסיה).
+- **תדירות:** פעם בחודש. הרשות מפרסמת את תשואות החודש כ-2–3 שבועות אחרי סיומו.
+
+## בדיקות
+
+```bash
+.venv/bin/python -m pip install -r requirements-dev.txt
+./test.sh          # מהיר, אופליין: backend (pytest) + frontend (Vitest)
+./test.sh --live   # בדיקות מול ה-API החי
+```
+
+## מבנה
+
+| נתיב | תפקיד |
+|------|-------|
+| `frontend/` | ה-UI (React + Vite + Tailwind) |
+| `backend/main.py` | ה-API (FastAPI): רשימת מעקב, חיפוש, קבוצות השוואה, ניתוח מעמיק |
+| `cma_api.py` | client ל-CKAN של data.gov.il: קטלוג קרנות ותשואות |
+| `datasource.py` | בחירת מקור הנתונים: `live` (data.gov.il) או `snapshot` (Supabase) |
+| `peer_ranking.py`, `returns.py` | הגדרת קבוצת השוואה, דירוג וחישובי תשואה |
+| `storage/` | שכבת אחסון: `local_store` (SQLite) ו-`supabase_store` |
+| `config.py` | מזהי ה-datasets, סוגי מוצר, ובחירת מצב אחסון/אימות |
+| `start.py` | מפעיל ההתקנה המקומית: שרת אחד שמגיש API וממשק, ופותח דפדפן |
+| `docs/` | עמוד הנחיתה וסקריפטי ההתקנה (`install.sh`, `install.ps1`) |
+| `tools/` | בניית חבילת ההתקנה (`build_package.py`) והאייקונים |
+| `app.py` | גרסת Streamlit הישנה (legacy, `requirements-streamlit.txt`) |
+
+## פריסה רב-משתמשית (אופציונלי)
+
+לפריסה בענן עם התחברות (Google / קוד במייל) וכמה משתמשים, צריך פרויקט Supabase משלך.
+ההקמה מתוארת ב-[SUPABASE_SETUP.md](SUPABASE_SETUP.md). אחרי שממלאים את `backend/.env` ואת
+`frontend/.env` (ראה קובצי `.env.example`), האפליקציה עוברת אוטומטית למצב `supabase`.
+
+ה-GitHub Actions של רענון ה-snapshot (`snapshot.yml`) ושל תזכורות המייל (`reminders.yml`)
+רלוונטיים רק לפריסה כזו, ודורשים secrets משלך.

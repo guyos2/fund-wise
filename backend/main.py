@@ -1,0 +1,571 @@
+"""Backend FastAPI למעקב קרנות — עוטף את מודולי ה-Python הקיימים (cma_api, peer_ranking,
+returns, storage, harbituach_import) ומגיש JSON בדיוק במבנה שאפליקציית ה-React מצפה לו.
+
+הרצה:  .venv/bin/python -m uvicorn backend.main:app --reload --port 8000
+"""
+import os
+import sys
+import time
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
+from typing import Optional
+
+import requests
+from dotenv import load_dotenv
+from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
+from pydantic import BaseModel
+
+# טעינת backend/.env לפני ייבוא config (שקורא STORAGE_BACKEND בזמן import).
+load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT_DIR)
+
+import cma_api
+import config
+import datasource
+import peer_ranking
+import prefs
+import returns
+from storage import get_storage
+
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "")
+SUPABASE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
+
+app = FastAPI(title="Funds Tracker API")
+app.add_middleware(
+    CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"],
+)
+
+if config.AUTH_MODE not in ("local", "supabase"):
+    raise RuntimeError(f"AUTH_MODE לא מוכר: {config.AUTH_MODE!r} (local / supabase)")
+# מצב local פותח את ה-API ללא התחברות — מותר רק מול SQLite מקומי ולא בפריסה לענן,
+# אחרת כל מי שמגיע לכתובת היה כותב לאותו פרופיל משותף.
+if config.AUTH_MODE == "local" and (config.STORAGE_BACKEND != "local" or os.environ.get("VERCEL")):
+    raise RuntimeError("AUTH_MODE=local מותר רק עם STORAGE_BACKEND=local ובהרצה מקומית")
+
+store = get_storage()
+
+
+# ---------- אימות: וידוא ה-JWT מול Supabase וחילוץ המשתמש המחובר ----------
+_user_cache: dict = {}  # token -> (user, expiry)
+
+
+def _local_user() -> dict:
+    """מצב local: פרופיל SQLite יחיד לפי שם (FUNDS_LOCAL_USER), נוצר בפעם הראשונה."""
+    name = config.LOCAL_USER_NAME
+    uid = next((u for u, n in store.list_users() if n == name), None)
+    if uid is None:
+        uid = store.create_user(name)
+    return {"id": uid, "email": None}
+
+
+def current_user(authorization: Optional[str] = Header(None)) -> dict:
+    """מאמת את ה-Bearer token מול Supabase ומחזיר את המשתמש (id, email). 401 אם לא תקין.
+    במצב AUTH_MODE=local — מחזיר את המשתמש המקומי בלי לבדוק טוקן."""
+    if config.AUTH_MODE == "local":
+        return _local_user()
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise HTTPException(401, "חסר טוקן התחברות")
+    token = authorization.split(" ", 1)[1]
+    now = time.time()
+    hit = _user_cache.get(token)
+    if hit and hit[1] > now:
+        return hit[0]
+    try:
+        r = requests.get(
+            f"{SUPABASE_URL}/auth/v1/user",
+            headers={"Authorization": f"Bearer {token}", "apikey": SUPABASE_KEY},
+            timeout=10,
+        )
+    except requests.RequestException:
+        raise HTTPException(503, "שירות האימות אינו זמין")
+    if r.status_code != 200:
+        raise HTTPException(401, "טוקן לא תקין או פג תוקף")
+    user = r.json()
+    _user_cache[token] = (user, now + 60)
+    return user
+
+_HEB_MONTHS = {1: "ינואר", 2: "פברואר", 3: "מרץ", 4: "אפריל", 5: "מאי", 6: "יוני",
+               7: "יולי", 8: "אוגוסט", 9: "ספטמבר", 10: "אוקטובר", 11: "נובמבר", 12: "דצמבר"}
+
+
+# ---------- caching של קריאות data.gov.il (לכל חיי התהליך; הנתונים מתעדכנים חודשית) ----------
+@lru_cache(maxsize=8)
+def _latest(dataset: str) -> str:
+    return datasource.latest_period(dataset)
+
+
+@lru_cache(maxsize=8)
+def _period_quotes(dataset: str, period: str):
+    return [cma_api.to_quote(r, dataset) for r in datasource.period_records(dataset, period)]
+
+
+def _prev_period(period: str) -> str:
+    y, m = int(period[:4]), int(period[4:6])
+    return f"{y - 1}12" if m == 1 else f"{y}{m - 1:02d}"
+
+
+@lru_cache(maxsize=8)
+def _rolling_year(dataset: str) -> dict:
+    """תשואה מצטברת ב-12 החודשים האחרונים לכל קרן ב-dataset: {fund_id: % או None}.
+
+    נבנה מ-12 דוחות חודשיים (בקשה אחת לכל חודש) ולא מהיסטוריה של כל קרן בנפרד —
+    כך אפשר לחשב גם את ממוצע הקטגוריה בדשבורד בלי למשוך מאות היסטוריות.
+    קרן שחסר לה דיווח באחד מ-12 החודשים מקבלת None (ולא תשואה חלקית).
+    """
+    periods = [_latest(dataset)]
+    for _ in range(11):
+        periods.append(_prev_period(periods[-1]))
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        per_period = list(ex.map(lambda p: datasource.period_records(dataset, p), periods))
+    yields: dict = defaultdict(dict)  # fund_id -> {period: yield}
+    for period, recs in zip(periods, per_period):
+        for r in recs:
+            yields[str(r.get("FUND_ID"))][period] = _to_float(r.get("MONTHLY_YIELD"))
+    out = {}
+    for fid, by_period in yields.items():
+        if len(by_period) < len(periods):
+            out[fid] = None
+            continue
+        factor = 1.0
+        for y in by_period.values():
+            factor *= 1 + (y or 0.0) / 100
+        out[fid] = round((factor - 1) * 100, 2)
+    return out
+
+
+# cache של היסטוריות (מפתח: (dataset, fund_id)). dict ידני ולא lru_cache, כדי
+# ש-_prefetch_histories יוכל לזרוע אותו משאילתה מרוכזת אחת.
+_hist_cache: dict = {}
+
+
+def _history(dataset: str, fund_id: str):
+    # עמיד לשגיאות: אם המקור נכשל (data.gov.il או Supabase), מחזיר [] במקום להפיל
+    # את כל הבקשה — מתחרה בודד בלי היסטוריה פשוט לא יציג תשואות טריילינג.
+    key = (dataset, fund_id)
+    recs = _hist_cache.get(key)
+    if recs is None:
+        try:
+            recs = datasource.fund_history(dataset, fund_id)
+        except Exception:
+            recs = []
+        _hist_cache[key] = recs
+    return recs
+
+
+def _prefetch_histories(dataset: str, fund_ids):
+    """מחמם את ה-cache של ההיסטוריות. ב-snapshot זו שאילתה מרוכזת אחת (IN) לכל הקבוצה —
+    הופך 138 round-trips (פנסיה) ל-~1. ב-live נופל חזרה למשיכה מקבילית per-fund."""
+    missing = [f for f in dict.fromkeys(fund_ids) if (dataset, f) not in _hist_cache]
+    if not missing:
+        return
+    try:
+        batch = datasource.fund_histories(dataset, missing)
+    except Exception:
+        batch = {}
+    for f in missing:
+        _hist_cache[(dataset, f)] = batch.get(f, [])
+
+
+def _to_float(v):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+# ---------- מיפוי FundQuote -> המבנה של React ----------
+def _product_type(classification: str, dataset: str) -> str:
+    if dataset == "pensia":
+        return "קרן פנסיה"
+    c = classification or ""
+    if "השתלמות" in c:
+        return "קרן השתלמות"
+    if "להשקעה" in c:
+        return "גמל להשקעה"
+    return "קופת גמל"
+
+
+def _category_of(q) -> str:
+    return " · ".join(str(x) for x in q.peer_key if x) or q.classification
+
+
+def _fee_str(v) -> str:
+    return f"{v:.2f}%" if v is not None else "—"
+
+
+def _month_label(period: str) -> str:
+    p = str(period)
+    return f"{p[4:6]}/{p[:4]}" if len(p) >= 6 else p
+
+
+def _owned_set(uid: str) -> set:
+    return {(p.dataset, p.fund_id) for p in store.get_user_products(uid)}
+
+
+def _fund_dict(q, dataset: str, owned: set, with_trailing: bool = True) -> dict:
+    m4 = y2 = None
+    if with_trailing:
+        hist = _history(dataset, q.fund_id)
+        m4 = returns.trailing_return(hist, 4)
+        y2 = returns.trailing_return(hist, 24)
+    y1 = _rolling_year(dataset).get(q.fund_id)  # שנה מתגלגלת (12 החודשים האחרונים)
+    return {
+        "id": f"{dataset}-{q.fund_id}",
+        "dataset": dataset,
+        "fund_id": q.fund_id,
+        "name": q.fund_name,
+        "company": q.managing_corp,
+        "category": _category_of(q),
+        "type": _product_type(q.classification, dataset),
+        "code": q.fund_id,
+        "isOwned": (dataset, q.fund_id) in owned,
+        "returns": {
+            "m1": q.yields.get("MONTHLY_YIELD"),
+            "m4": m4,
+            "ytd": q.yields.get("YEAR_TO_DATE_YIELD"),
+            "y1": y1,
+            "y2": y2,
+            "y3": q.yields.get("YIELD_TRAILING_3_YRS"),
+            "y5": q.yields.get("YIELD_TRAILING_5_YRS"),
+        },
+        "sharpeRatio": q.sharpe,
+        "avgMgmtFee": _fee_str(q.management_fee),
+    }
+
+
+def _find_quote(dataset: str, fund_id: str):
+    quotes = _period_quotes(dataset, _latest(dataset))
+    return next((q for q in quotes if q.fund_id == fund_id), None)
+
+
+# רק החברות הגדולות (לבקשת המשתמש) — טבלת ההשוואה מצומצמת אליהן. התאמה לפי הכלה
+# בשם התאגיד המנהל (למשל "פניקס" מתאים ל"הפניקס פנסיה וגמל בע"מ").
+MAJOR_COMPANIES = ["איילון", "הראל", "מגדל", "ילין לפידות", "כלל", "אנליסט",
+                   "אינפיניטי", "מנורה", "פניקס", "מור", "אלטשולר"]
+
+
+def _is_major(name: str) -> bool:
+    return any(c in (name or "") for c in MAJOR_COMPANIES)
+
+
+def _major_group(dataset: str, target, owned: set):
+    """קבוצת ההשוואה מצומצמת לחברות הגדולות (תמיד כולל את הקופות שבמעקב המשתמש)."""
+    group = peer_ranking.peer_group(_period_quotes(dataset, _latest(dataset)), target)
+    filtered = [q for q in group if _is_major(q.managing_corp) or (dataset, q.fund_id) in owned]
+    return filtered or group
+
+
+# ---------- Endpoints ----------
+def _app_version() -> str:
+    """גרסת החבילה (קובץ VERSION שנוצר בבניית ההתקנה); "dev" בהרצה מתוך הריפו."""
+    try:
+        with open(os.path.join(ROOT_DIR, "VERSION"), encoding="utf-8") as f:
+            return f.read().strip() or "dev"
+    except OSError:
+        return "dev"
+
+
+@app.get("/api/health")
+def health():
+    """בדיקת חיים קלה (בלי רשת) — start.py משתמש בה כדי לדעת אם האפליקציה כבר רצה."""
+    return {"app": "gemelwise", "version": _app_version()}
+
+
+@app.get("/api/meta")
+def meta():
+    out = {}
+    for ds in config.DATASETS:
+        period = _latest(ds)
+        updated = datasource.data_updated_at(ds)
+        out[ds] = {
+            "period": period,
+            "periodLabel": f"{_HEB_MONTHS.get(int(period[4:6]), '')} {period[:4]}",
+            "updated": updated.strftime("%d/%m/%Y") if updated else None,
+            "label": config.DATASETS[ds]["label"],
+        }
+    return out
+
+
+# ---------- רענון ידני (מצב local) ----------
+# בהרצה מקומית הנתונים נשמרים בזיכרון לכל חיי התהליך. הכפתור בממשק מנקה את הזיכרון
+# כדי למשוך מחדש מ-data.gov.il (למשל אחרי פרסום חודש חדש) בלי להפעיל את השרת מחדש.
+# בפרודקשן הנתונים מגיעים מה-snapshot השבועי, ולכן ה-endpoint זמין רק ב-local.
+REFRESH_MIN_INTERVAL = 30  # שניות — מונע הצפה של data.gov.il בלחיצות חוזרות
+_last_refresh = 0.0
+
+
+def clear_data_caches() -> None:
+    _latest.cache_clear()
+    _period_quotes.cache_clear()
+    _rolling_year.cache_clear()
+    _hist_cache.clear()
+
+
+@app.post("/api/refresh")
+def refresh(user: dict = Depends(current_user)):
+    global _last_refresh
+    if config.AUTH_MODE != "local":
+        raise HTTPException(404, "רענון ידני זמין רק בהרצה מקומית")
+    now = time.time()
+    if now - _last_refresh >= REFRESH_MIN_INTERVAL:
+        clear_data_caches()
+        _last_refresh = now
+    return meta()
+
+def build_watchlist(uid: str) -> list:
+    """בונה את רשימת המעקב של המשתמש (עם תשואות, ממוצע קטגוריה, מאז-הצטרפות).
+    משמש גם את ה-endpoint וגם את סקריפט התזכורות — התנהגות זהה בשני המקומות."""
+    products = store.get_user_products(uid)
+    owned = {(p.dataset, p.fund_id) for p in products}
+
+    # משיכת ההיסטוריות של כל הקופות במעקב במקביל (הדשבורד הראשי — להאיץ טעינה ראשונית).
+    for ds in {p.dataset for p in products}:
+        _prefetch_histories(ds, [p.fund_id for p in products if p.dataset == ds])
+
+    out = []
+    for p in products:
+        q = _find_quote(p.dataset, p.fund_id)
+        if q is None:
+            continue
+        d = _fund_dict(q, p.dataset, owned, with_trailing=True)
+        d["nickname"] = p.nickname
+        d["product_id"] = p.id
+        d["joinDate"] = p.join_date  # YYYYMM או None
+        d["returnSinceJoin"] = returns.return_since(_history(p.dataset, p.fund_id), p.join_date)
+        group = _major_group(p.dataset, q, owned)
+        ys = [x.yields.get("YEAR_TO_DATE_YIELD") for x in group]
+        ys = [v for v in ys if v is not None]
+        d["catAvgYtd"] = round(sum(ys) / len(ys), 2) if ys else None
+        # ממוצע הקטגוריה ל-12 חודשים — הבסיס לסטטוס (מוביל/במעקב/בפיגור) ולכרטיסי ה-KPI.
+        y1s = [v for v in (_rolling_year(p.dataset).get(x.fund_id) for x in group) if v is not None]
+        d["catAvgY1"] = round(sum(y1s) / len(y1s), 2) if y1s else None
+        d["peerCount"] = len(group)
+        out.append(d)
+    return out
+
+
+@app.get("/api/watchlist")
+def watchlist(user: dict = Depends(current_user)):
+    return build_watchlist(user["id"])
+
+
+# ---------- העדפות דיוור (תזכורת חודשית) ----------
+class EmailPrefs(BaseModel):
+    monthly_reminder: bool
+
+
+@app.get("/api/email-prefs")
+def get_email_prefs(user: dict = Depends(current_user)):
+    if config.AUTH_MODE == "local":  # תזכורות מייל דורשות Supabase + Resend
+        return {"monthly_reminder": False}
+    return prefs.get_prefs(user["id"])
+
+
+@app.put("/api/email-prefs")
+def put_email_prefs(body: EmailPrefs, user: dict = Depends(current_user)):
+    if config.AUTH_MODE == "local":
+        raise HTTPException(404, "תזכורות מייל אינן זמינות בהרצה מקומית")
+    prefs.set_reminder(user["id"], body.monthly_reminder)
+    return {"monthly_reminder": body.monthly_reminder}
+
+
+_UNSUB_PAGE = ("<!doctype html><html dir='rtl' lang='he'><meta charset='utf-8'>"
+               "<body style='font-family:Arial,sans-serif;background:#f1f5f9;text-align:center;padding:48px'>"
+               "<div style='background:#fff;max-width:420px;margin:0 auto;padding:32px;border-radius:16px'>"
+               "<h2 style='color:#0f172a'>{title}</h2><p style='color:#64748b'>{msg}</p></div></body></html>")
+
+
+def _unsub(token: str) -> bool:
+    if not token:
+        return False
+    try:
+        return prefs.unsubscribe_by_token(token)
+    except Exception:
+        return False
+
+
+# הערה: הנתיב תחת /api בכוונה — ב-Vercel רק /api/* מנותב ל-FastAPI (vercel.json rewrites).
+@app.get("/api/unsubscribe", response_class=HTMLResponse)
+def unsubscribe(token: str = ""):
+    ok = _unsub(token)
+    title = "הוסרת בהצלחה" if ok else "הקישור אינו תקף"
+    msg = ("לא תקבל/י יותר תזכורות חודשיות. אפשר להחזיר בכל עת מתוך האפליקציה."
+           if ok else "ייתכן שכבר הוסרת. אפשר לנהל התראות מתוך האפליקציה.")
+    return _UNSUB_PAGE.format(title=title, msg=msg)
+
+
+@app.post("/api/unsubscribe")
+def unsubscribe_post(token: str = ""):
+    # Gmail one-click (List-Unsubscribe-Post) — מכבה ללא עמוד.
+    _unsub(token)
+    return {"ok": True}
+
+
+class WatchItem(BaseModel):
+    dataset: str
+    fund_id: str
+    nickname: Optional[str] = None
+    join_date: Optional[str] = None  # YYYYMM
+
+
+@app.post("/api/watchlist")
+def add_watch(item: WatchItem, user: dict = Depends(current_user)):
+    uid = user["id"]
+    for p in store.get_user_products(uid):
+        if p.dataset == item.dataset and p.fund_id == item.fund_id:
+            return {"ok": True, "already": True}
+    q = _find_quote(item.dataset, item.fund_id)
+    nickname = item.nickname or (q.fund_name if q else item.fund_id)
+    store.add_product(uid, item.dataset, item.fund_id, nickname, item.join_date)
+    return {"ok": True}
+
+
+class JoinDateItem(BaseModel):
+    join_date: Optional[str] = None  # YYYYMM או ריק לניקוי
+
+
+@app.patch("/api/watchlist/{dataset}/{fund_id}/joindate")
+def set_join_date(dataset: str, fund_id: str, item: JoinDateItem, user: dict = Depends(current_user)):
+    uid = user["id"]
+    for p in store.get_user_products(uid):
+        if p.dataset == dataset and p.fund_id == fund_id:
+            store.set_join_date(p.id, item.join_date)
+            return {"ok": True}
+    return {"ok": False}
+
+
+@app.delete("/api/watchlist/{dataset}/{fund_id}")
+def remove_watch(dataset: str, fund_id: str, user: dict = Depends(current_user)):
+    uid = user["id"]
+    for p in store.get_user_products(uid):
+        if p.dataset == dataset and p.fund_id == fund_id:
+            store.remove_product(p.id)
+            return {"ok": True}
+    return {"ok": False}
+
+
+class RenameItem(BaseModel):
+    nickname: str
+
+
+@app.patch("/api/watchlist/{dataset}/{fund_id}")
+def rename_watch(dataset: str, fund_id: str, item: RenameItem, user: dict = Depends(current_user)):
+    uid = user["id"]
+    for p in store.get_user_products(uid):
+        if p.dataset == dataset and p.fund_id == fund_id:
+            store.rename_product(p.id, item.nickname)
+            return {"ok": True}
+    return {"ok": False}
+
+
+@app.get("/api/search")
+def search(q: str = "", type: str = "הכל", limit: int = 50, user: dict = Depends(current_user)):
+    owned = _owned_set(user["id"])
+    term = q.strip()
+    results = []
+    for ds in config.DATASETS:
+        for quote in _period_quotes(ds, _latest(ds)):
+            ptype = _product_type(quote.classification, ds)
+            if type != "הכל" and ptype != type:
+                continue
+            if term and term not in quote.fund_name and term not in quote.managing_corp \
+                    and term not in quote.fund_id:
+                continue
+            results.append(_fund_dict(quote, ds, owned, with_trailing=False))
+            if len(results) >= limit:
+                return results
+    return results
+
+
+@app.get("/api/category/{dataset}/{fund_id}")
+def category(dataset: str, fund_id: str, user: dict = Depends(current_user)):
+    target = _find_quote(dataset, fund_id)
+    if target is None:
+        raise HTTPException(404, "fund not found")
+    uid = user["id"]
+    owned = _owned_set(uid)
+    group = _major_group(dataset, target, owned)
+
+    # משיכת ההיסטוריות של כל המתחרים במקביל (אחרת פנסיה חורגת מ-timeout ב-serverless).
+    _prefetch_histories(dataset, [target.fund_id] + [q.fund_id for q in group])
+
+    # מועד ההצטרפות של המשתמש לקופה הממוקדת — לחישוב תשואת כל מתחרה מאותו תאריך.
+    fp = next((p for p in store.get_user_products(uid)
+               if p.dataset == dataset and p.fund_id == fund_id), None)
+    join_date = fp.join_date if fp else None
+
+    focused = _fund_dict(target, dataset, owned, with_trailing=True)
+    peers = [_fund_dict(q, dataset, owned, with_trailing=True) for q in group]
+    if join_date:
+        focused["returns"]["sinceJoin"] = returns.return_since(_history(dataset, target.fund_id), join_date)
+        for pd, q in zip(peers, group):
+            pd["returns"]["sinceJoin"] = returns.return_since(_history(dataset, q.fund_id), join_date)
+    return {"focused": focused, "peers": peers, "joinDate": join_date}
+
+
+@app.get("/api/deepdive/{dataset}/{fund_id}")
+def deepdive(dataset: str, fund_id: str, user: dict = Depends(current_user)):
+    target = _find_quote(dataset, fund_id)
+    if target is None:
+        raise HTTPException(404, "fund not found")
+    owned = _owned_set(user["id"])
+    group = _major_group(dataset, target, owned)
+
+    # משיכת ההיסטוריות של כל המתחרים במקביל (אחרת פנסיה חורגת מ-timeout ב-serverless).
+    _prefetch_histories(dataset, [fund_id] + [q.fund_id for q in group])
+
+    # ממוצע קטגוריה חודשי: ממוצע MONTHLY_YIELD על פני כל הקבוצה, לכל חודש דיווח.
+    per_month = defaultdict(list)
+    for q in group:
+        for rec in _history(dataset, q.fund_id):
+            y = _to_float(rec.get("MONTHLY_YIELD"))
+            if y is not None:
+                per_month[str(rec.get("REPORT_PERIOD"))].append(y)
+    cat_avg = {per: round(sum(v) / len(v), 2) for per, v in per_month.items() if v}
+
+    fund_recs = _history(dataset, fund_id)[-12:]
+    monthly = []
+    for rec in reversed(fund_recs):
+        per = str(rec.get("REPORT_PERIOD"))
+        monthly.append({
+            "month": _month_label(per),
+            "fundReturn": _to_float(rec.get("MONTHLY_YIELD")),
+            "catAvg": cat_avg.get(per),
+        })
+    wins = sum(1 for m in monthly
+               if m["fundReturn"] is not None and m["catAvg"] is not None
+               and m["fundReturn"] >= m["catAvg"])
+    total = sum(1 for m in monthly if m["fundReturn"] is not None and m["catAvg"] is not None)
+
+    latest_rec = fund_recs[-1] if fund_recs else {}
+
+    def _exp(field):
+        v = _to_float(latest_rec.get(field))
+        return f"{v:.1f}%" if v is not None and 0 <= v <= 100 else "—"
+
+    d = _fund_dict(target, dataset, owned, with_trailing=True)
+    d["monthlyHistory"] = monthly
+    d["winRate"] = {"wins": wins, "total": total}
+    d["exposures"] = {
+        "stocks": _exp("STOCK_MARKET_EXPOSURE"),
+        "foreign": _exp("FOREIGN_EXPOSURE"),
+        "fx": _exp("FOREIGN_CURRENCY_EXPOSURE"),
+    }
+    return d
+
+
+# ---------- הגשת הממשק הבנוי (התקנה מקומית) ----------
+# בהתקנה המקומית (start.py) אותו שרת מגיש גם את ה-React הבנוי, כך שאין צורך ב-Node
+# ויש כתובת אחת. ב-Vercel ובפיתוח (Vite) זה כבוי — רק כש-FUNDS_SERVE_UI=1.
+# נרשם אחרון כדי שנתיבי /api/* יקדמו לו.
+if os.environ.get("FUNDS_SERVE_UI") == "1":
+    from fastapi.staticfiles import StaticFiles
+
+    _ui_dir = os.environ.get("FUNDS_UI_DIR") or os.path.join(ROOT_DIR, "frontend", "dist")
+    if not os.path.isfile(os.path.join(_ui_dir, "index.html")):
+        raise RuntimeError(f"FUNDS_SERVE_UI=1 אבל לא נמצא ממשק בנוי ב-{_ui_dir}")
+    app.mount("/", StaticFiles(directory=_ui_dir, html=True), name="ui")
