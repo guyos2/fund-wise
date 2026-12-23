@@ -568,4 +568,14 @@ if os.environ.get("FUNDS_SERVE_UI") == "1":
     _ui_dir = os.environ.get("FUNDS_UI_DIR") or os.path.join(ROOT_DIR, "frontend", "dist")
     if not os.path.isfile(os.path.join(_ui_dir, "index.html")):
         raise RuntimeError(f"FUNDS_SERVE_UI=1 אבל לא נמצא ממשק בנוי ב-{_ui_dir}")
-    app.mount("/", StaticFiles(directory=_ui_dir, html=True), name="ui")
+    class _UIFiles(StaticFiles):
+        """index.html תמיד נבדק מחדש מול השרת, כדי שאחרי עדכון הדפדפן לא יציג גרסה ישנה.
+        קובצי assets/ נושאים hash בשם, ולכן מותר להם להישמר במטמון."""
+
+        async def get_response(self, path, scope):
+            resp = await super().get_response(path, scope)
+            if resp.media_type == "text/html":
+                resp.headers["Cache-Control"] = "no-cache"
+            return resp
+
+    app.mount("/", _UIFiles(directory=_ui_dir, html=True), name="ui")

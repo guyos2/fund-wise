@@ -50,6 +50,7 @@ export default function App() {
   const [selectedTypeFilter, setSelectedTypeFilter] = useState('הכל');
   const [searchResults, setSearchResults] = useState([]);
   const [searchLoading, setSearchLoading] = useState(false);
+  const [searchDoneKey, setSearchDoneKey] = useState(null);
 
   // Deep dive modal
   const [deepDive, setDeepDive] = useState(null);
@@ -170,11 +171,14 @@ export default function App() {
     finally { setDeepLoading(false); }
   };
 
+  // "לא נמצאו" מוצג רק אחרי שהחיפוש הנוכחי באמת חזר (searchDoneKey), לא בזמן ההמתנה.
+  const searchKey = `${addFundSearch.trim()}|${selectedTypeFilter}`;
   const runSearch = useCallback(async () => {
     setSearchLoading(true);
     try { setSearchResults(await api.search(addFundSearch, selectedTypeFilter)); }
-    finally { setSearchLoading(false); }
-  }, [addFundSearch, selectedTypeFilter]);
+    catch { setSearchResults([]); }
+    finally { setSearchLoading(false); setSearchDoneKey(searchKey); }
+  }, [addFundSearch, selectedTypeFilter, searchKey]);
 
   useEffect(() => {
     if (!isSearchModalOpen) return;
@@ -236,7 +240,7 @@ export default function App() {
               <div className="flex items-center gap-2">
                 <h1 className="text-lg font-bold text-slate-900 tracking-tight">גמלע Wise</h1>
               </div>
-              <p className="text-xs text-slate-500 hidden sm:block">מעקב וביצועי קופות גמל וקרנות השתלמות</p>
+              <p className="text-xs text-slate-500 hidden sm:block">השוואת קרנות השתלמות, גמל, גמל להשקעה ופנסיה</p>
             </div>
           </div>
           <div className="hidden md:flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-600 whitespace-nowrap">
@@ -258,11 +262,11 @@ export default function App() {
           <div className="flex items-center gap-2 flex-shrink-0">
             <button onClick={() => setIsSearchModalOpen(true)}
               className="inline-flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-amber-400 text-xs font-bold px-3 sm:px-3.5 py-2 rounded-lg shadow-sm transition cursor-pointer">
-              <Plus className="w-4 h-4" /><span className="hidden sm:inline">הוסף מוצר לתיק</span>
+              <Plus className="w-4 h-4" /><span className="hidden sm:inline">הוספת מוצר לתיק</span>
             </button>
             {!LOCAL_MODE && (<>
             <button onClick={toggleReminder} aria-pressed={reminderOn}
-              title={reminderOn ? 'תזכורת חודשית במייל: פעילה — לחץ לביטול' : 'קבל תזכורת חודשית במייל'}
+              title={reminderOn ? 'תזכורת חודשית במייל: פעילה — לחצו לביטול' : 'קבלת תזכורת חודשית במייל'}
               className={`inline-flex items-center justify-center w-9 h-9 border rounded-lg transition cursor-pointer ${
                 reminderOn
                   ? 'bg-amber-50 border-amber-300 text-amber-600'
@@ -280,7 +284,8 @@ export default function App() {
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
 
-        {/* KPI CARDS */}
+        {/* KPI CARDS — מוסתרים כשהתיק ריק (שלושה אפסים לא אומרים כלום) */}
+        {(loadingWatch || watchlist.length > 0) && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <KpiCard tone="emerald" value={kpiStats.topCount} title="ביצועים עודפים (Top Alpha)"
             sub="מוצרים מובילים קטגוריה" note="מעל 1.0%+ מעל ממוצע הקטגוריה (שנה)" Icon={TrendingUp}
@@ -292,6 +297,7 @@ export default function App() {
             sub="נדרשת בדיקת אלטרנטיבות" note="פיגור של מעל 1.0%- מהממוצע" Icon={AlertCircle}
             active={statusFilter === 'lag'} onClick={() => setStatusFilter((s) => (s === 'lag' ? null : 'lag'))} />
         </div>
+        )}
 
         {/* WATCHLIST */}
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
@@ -299,7 +305,9 @@ export default function App() {
             <div>
               <h2 className="text-base font-bold text-slate-900 flex items-center gap-2 flex-wrap">
                 <span>תיק המוצרים שלי</span>
-                <span className="text-xs font-semibold text-slate-600 bg-slate-200 px-2 py-0.5 rounded-full">{watchlist.length} מוצרים</span>
+                {watchlist.length > 0 && (
+                  <span className="text-xs font-semibold text-slate-600 bg-slate-200 px-2 py-0.5 rounded-full">{watchlist.length} מוצרים</span>
+                )}
                 {statusFilter && (
                   <button onClick={() => setStatusFilter(null)}
                     className={`inline-flex items-center gap-1.5 text-xs font-bold px-2 py-0.5 rounded-full border cursor-pointer ${STATUS[statusFilter].pill}`}>
@@ -310,6 +318,7 @@ export default function App() {
                 )}
               </h2>
             </div>
+            {watchlist.length > 0 && (
             <div className="flex items-center gap-2 w-full sm:w-auto">
               <TimeframePicker selected={visibleTf} onToggle={(k) => setVisibleTf((s) => toggleTimeframe(s, k))} />
               <div className="relative w-full sm:w-64">
@@ -319,19 +328,13 @@ export default function App() {
                   className="w-full pl-3 pr-8 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-slate-400 transition" />
               </div>
             </div>
+            )}
           </div>
 
           {loadingWatch ? (
             <div className="p-12 flex items-center justify-center text-slate-400"><Loader2 className="w-6 h-6 animate-spin" /></div>
           ) : watchlist.length === 0 ? (
-            <div className="p-12 text-center space-y-3">
-              <div className="w-12 h-12 bg-slate-100 text-slate-400 rounded-full flex items-center justify-center mx-auto"><Layers className="w-6 h-6" /></div>
-              <h3 className="text-sm font-bold text-slate-700">אין מוצרים בתיק כרגע</h3>
-              <button onClick={() => setIsSearchModalOpen(true)}
-                className="inline-flex items-center gap-1.5 bg-slate-900 text-amber-400 text-xs font-bold px-4 py-2 rounded-lg shadow-sm cursor-pointer">
-                <Plus className="w-4 h-4" /><span>הוסף מוצר ראשון</span>
-              </button>
-            </div>
+            <EmptyWelcome onAdd={() => setIsSearchModalOpen(true)} />
           ) : (
             <>
             {/* MOBILE: cards */}
@@ -545,7 +548,7 @@ export default function App() {
               <div className="relative">
                 <Search className="absolute right-3.5 top-3 h-4 w-4 text-slate-400" />
                 <input type="text" autoFocus value={addFundSearch} onChange={(e) => setAddFundSearch(e.target.value)}
-                  placeholder="חפש לפי שם הקופה, חברה מנהלת או קוד (למשל: הראל, 968)..."
+                  placeholder="חיפוש לפי שם הקופה, חברה מנהלת או קוד (למשל: הראל, 968)..."
                   className="w-full pl-4 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-slate-400 focus:bg-white transition" />
               </div>
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
@@ -556,10 +559,10 @@ export default function App() {
               </div>
             </div>
             <div className="flex-1 overflow-y-auto p-5 divide-y divide-slate-100">
-              {searchLoading ? (
+              {searchLoading || searchDoneKey !== searchKey ? (
                 <div className="py-10 flex justify-center text-slate-400"><Loader2 className="w-6 h-6 animate-spin" /></div>
               ) : searchResults.length === 0 ? (
-                <div className="py-10 text-center text-xs text-slate-400">לא נמצאו תוצאות</div>
+                <div className="py-10 text-center text-xs text-slate-400">לא נמצאו קופות שמתאימות לחיפוש</div>
               ) : searchResults.map((fund) => (
                 <div key={fund.id} className="py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/50 px-2 rounded-lg transition">
                   <div className="min-w-0">
@@ -567,11 +570,11 @@ export default function App() {
                       <span className="text-xs font-bold text-slate-900 truncate">{fund.name}</span>
                       <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded border border-slate-200 flex-shrink-0">{fund.type}</span>
                     </div>
-                    <div className="text-xs text-slate-500 mt-0.5 truncate">{fund.company} • {fund.category} • YTD: <strong className="text-emerald-700">{pct(fund.returns.ytd, true)}</strong></div>
+                    <div className="text-xs text-slate-500 mt-0.5 truncate">{fund.company} • {fund.category} • שנה: <strong className={fund.returns.y1 == null ? 'text-slate-400' : fund.returns.y1 >= 0 ? 'text-emerald-700' : 'text-rose-600'}>{pct(fund.returns.y1, true)}</strong></div>
                   </div>
                   <button onClick={() => toggleOwnership(fund)}
                     className={`inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-1.5 rounded-lg transition cursor-pointer flex-shrink-0 ${fund.isOwned ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200' : 'bg-slate-900 text-amber-400 hover:bg-slate-800'}`}>
-                    {fund.isOwned ? <><CheckCircle2 className="w-3.5 h-3.5" /><span>בתיק — הסר</span></> : <><Plus className="w-3.5 h-3.5" /><span>הוסף לתיק</span></>}
+                    {fund.isOwned ? <><CheckCircle2 className="w-3.5 h-3.5" /><span>בתיק — הסרה</span></> : <><Plus className="w-3.5 h-3.5" /><span>הוספה לתיק</span></>}
                   </button>
                 </div>
               ))}
@@ -677,7 +680,7 @@ export default function App() {
             <div className="flex gap-2 mt-4">
               <button type="submit" disabled={rowBusy || !renaming.value.trim()}
                 className="flex-1 bg-slate-900 text-amber-400 rounded-lg py-2.5 text-sm font-bold hover:bg-slate-800 transition cursor-pointer disabled:opacity-60">
-                {rowBusy ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : 'שמור'}
+                {rowBusy ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : 'שמירה'}
               </button>
               <button type="button" onClick={() => setRenaming(null)}
                 className="px-4 border border-slate-200 rounded-lg text-sm font-bold text-slate-600 hover:bg-slate-50 transition cursor-pointer">ביטול</button>
@@ -700,7 +703,7 @@ export default function App() {
             <div className="flex gap-2 mt-4">
               <button onClick={doRemove} disabled={rowBusy}
                 className="flex-1 bg-rose-600 text-white rounded-lg py-2.5 text-sm font-bold hover:bg-rose-700 transition cursor-pointer disabled:opacity-60">
-                {rowBusy ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : 'הסר'}
+                {rowBusy ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : 'הסרה'}
               </button>
               <button onClick={() => setRemoving(null)}
                 className="px-4 border border-slate-200 rounded-lg text-sm font-bold text-slate-600 hover:bg-slate-50 transition cursor-pointer">ביטול</button>
@@ -712,7 +715,7 @@ export default function App() {
   );
 }
 
-// ---------- תפריט ⋯ לשורה/כרטיס: ערוך שם / הסר ----------
+// ---------- תפריט ⋯ לשורה/כרטיס: עריכת שם / הסרה ----------
 // מיקום fixed (מחושב מהכפתור) כדי לא להיחתך ע"י overflow של הטבלה.
 function RowMenu({ onRename, onRemove }) {
   const [pos, setPos] = useState(null); // {top, left} או null (סגור)
@@ -737,11 +740,11 @@ function RowMenu({ onRename, onRemove }) {
             style={{ top: pos.top, left: pos.left }}>
             <button onClick={(e) => { stop(e); setPos(null); onRename(); }}
               className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer">
-              <Pencil className="w-3.5 h-3.5" /> ערוך שם
+              <Pencil className="w-3.5 h-3.5" /> עריכת שם
             </button>
             <button onClick={(e) => { stop(e); setPos(null); onRemove(); }}
               className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 transition cursor-pointer">
-              <Trash2 className="w-3.5 h-3.5" /> הסר מהתיק
+              <Trash2 className="w-3.5 h-3.5" /> הסרה מהתיק
             </button>
           </div>
         </>
@@ -910,6 +913,41 @@ function PeerCard({ fund, rank, isTop, sortKey, avg }) {
   );
 }
 
+// מסך הפתיחה לתיק ריק: מה האפליקציה עושה ומה הצעד הראשון.
+const WELCOME_STEPS = [
+  { title: 'מוסיפים את הקופות שלכם', text: 'קרן השתלמות, גמל, גמל להשקעה, חיסכון לכל ילד ופנסיה, מכל החברות.' },
+  { title: 'רואים איפה כל קופה מדורגת', text: 'מובילה, בממוצע או בפיגור מול ממוצע הקטגוריה ב-12 החודשים האחרונים.' },
+  { title: 'משווים לעומק', text: 'מול כל הקופות באותו מסלול השקעה, וגם מאז שהצטרפתם.' },
+];
+
+function EmptyWelcome({ onAdd }) {
+  return (
+    <div className="px-6 py-12 sm:py-16 text-center">
+      <div className="w-14 h-14 rounded-2xl bg-slate-900 text-amber-400 flex items-center justify-center mx-auto shadow-md"><Layers className="w-7 h-7" /></div>
+      <h3 className="mt-5 text-xl font-extrabold text-slate-900">ברוכים הבאים לגמלע Wise</h3>
+      <p className="mt-2 text-sm text-slate-600 max-w-xl mx-auto">
+        הוסיפו את הקופות שלכם, ותראו איך כל אחת מהן עומדת מול הקופות באותו מסלול.
+      </p>
+      <ol className="mt-8 grid gap-3 sm:grid-cols-3 max-w-3xl mx-auto text-right">
+        {WELCOME_STEPS.map((s, i) => (
+          <li key={s.title} className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+            <span className="inline-flex w-6 h-6 items-center justify-center rounded-full bg-amber-100 text-amber-800 text-xs font-extrabold">{i + 1}</span>
+            <p className="mt-2 text-sm font-bold text-slate-900">{s.title}</p>
+            <p className="mt-1 text-xs text-slate-500 leading-relaxed">{s.text}</p>
+          </li>
+        ))}
+      </ol>
+      <button onClick={onAdd}
+        className="mt-8 inline-flex items-center gap-1.5 bg-slate-900 text-amber-400 text-sm font-bold px-5 py-2.5 rounded-lg shadow-sm hover:bg-slate-800 transition cursor-pointer">
+        <Plus className="w-4 h-4" /><span>הוספת מוצר ראשון</span>
+      </button>
+      {LOCAL_MODE && (
+        <p className="mt-4 text-[11px] text-slate-400">הנתונים הרשמיים מגמל-נט ופנסיה-נט. התיק נשמר רק במחשב שלכם.</p>
+      )}
+    </div>
+  );
+}
+
 function KpiCard({ tone, value, title, sub, note, Icon, active, onClick }) {
   const map = {
     emerald: ['text-emerald-700', 'text-emerald-600', 'bg-emerald-50 text-emerald-600', 'ring-emerald-400'],
@@ -927,7 +965,7 @@ function KpiCard({ tone, value, title, sub, note, Icon, active, onClick }) {
         </div>
         <p className="text-[11px] text-slate-400 mt-1">{note}</p>
         <p className={`text-[10px] font-semibold mt-1 ${active ? map[1] : 'text-slate-400'}`}>
-          {active ? '✓ מסונן — לחץ לביטול' : 'לחץ לסינון הרשימה'}
+          {active ? '✓ מסונן — לחצו לביטול' : 'לחצו לסינון הרשימה'}
         </p>
       </div>
       <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${map[2]}`}><Icon className="w-5 h-5" /></div>

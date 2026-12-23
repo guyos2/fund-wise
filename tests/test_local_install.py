@@ -25,7 +25,8 @@ from backend.main import app
 c = TestClient(app)
 idx = c.get('/')
 h = c.get('/api/health')
-print(json.dumps({'idx': idx.status_code, 'body': idx.text, 'health': h.json()}))
+print(json.dumps({'idx': idx.status_code, 'body': idx.text, 'health': h.json(),
+                  'cache': idx.headers.get('cache-control')}))
 """
 
 
@@ -42,6 +43,7 @@ def test_serves_ui_and_api_from_one_server(tmp_path):
     assert r.returncode == 0, r.stderr
     out = json.loads(r.stdout.strip().splitlines()[-1])
     assert out["idx"] == 200 and 'id="root"' in out["body"]
+    assert out["cache"] == "no-cache"   # אחרי עדכון הדפדפן לא יציג ממשק ישן
     # נתיבי /api/* קודמים ל-mount של הממשק
     assert out["health"]["app"] == "gemelwise"
 
