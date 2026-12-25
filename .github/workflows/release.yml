@@ -1,25 +1,32 @@
 name: Release (local install package)
 
-# בונה את חבילת ההתקנה המקומית (build/gemelwise.zip: backend + ממשק בנוי, בלי Node)
-# ומפרסם אותה כנכס של ה-release "latest". install.sh / install.ps1 מורידים מ:
+# שחרור גרסה: תג vX.Y.Z (על commit שנמצא ב-main) -> בדיקות, בניית חבילת ההתקנה המקומית
+# (build/gemelwise.zip: backend + ממשק בנוי, בלי Node) ופרסום כ-Release. ראו README, "שחרור גרסה".
+# install.sh / install.ps1 מורידים את הגרסה האחרונה מ:
 #   https://github.com/guyos2/fund-wise/releases/latest/download/gemelwise.zip
 on:
   push:
-    branches: [main]
-  workflow_dispatch:
+    tags: ['v*']
 
 permissions:
   contents: write
 
 concurrency:
   group: release
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   package:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check the tag
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Tag must look like v1.2.3"; exit 1; }
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::The tag is not on main"; exit 1; }
 
       - uses: actions/setup-node@v4
         with:
@@ -28,13 +35,18 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
         working-directory: frontend
+      - run: npm test
+        working-directory: frontend
 
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: python -m pytest
+
       - name: Build package
-        run: python tools/build_package.py "$(date -u +%Y.%m.%d)-${GITHUB_SHA::7}"
+        run: python tools/build_package.py "${GITHUB_REF_NAME#v}"
 
       # מתקין את החבילה כפי שמשתמש יקבל אותה, ומוודא שהשרת עולה ומגיש API וממשק.
       - name: Smoke test
@@ -50,18 +62,20 @@ jobs:
           curl -fsS http://127.0.0.1:8765/api/update
           .venv/bin/python start.py stop
 
-      - name: Publish as the "latest" release
+      - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          VER="$(cat build/gemelwise/VERSION)"
-          NOTES="חבילת ההתקנה המקומית, גרסה ${VER}. התקנה: ראו README."
-          git tag -f latest && git push -f origin refs/tags/latest
-          if gh release view latest >/dev/null 2>&1; then
-            gh release edit latest --title "GemelWise ${VER}" --notes "$NOTES" --latest
-          else
-            gh release create latest --title "GemelWise ${VER}" --notes "$NOTES" --latest
+          TAG="$GITHUB_REF_NAME"
+          if gh release view "$TAG" >/dev/null 2>&1; then   # נוצר ידנית באתר: רק מצרפים את החבילה
+            gh release upload "$TAG" build/gemelwise.zip --clobber
+            exit 0
           fi
-          gh release upload latest build/gemelwise.zip --clobber
-          # אחרי ה-zip: האפליקציות המותקנות משווות לקובץ הזה כדי לדעת שיש גרסה חדשה (updates.py)
-          gh release upload latest whats_new.json --clobber
+          # checkout הופך תג עם הודעה לתג רגיל, לכן מושכים אותו שוב כדי לקרוא את ההודעה.
+          git fetch -q --force origin "refs/tags/$TAG:refs/tags/$TAG"
+          if [ "$(git cat-file -t "$TAG")" = tag ]; then
+            git tag -l --format='%(contents)' "$TAG" > "$RUNNER_TEMP/notes.md"
+            gh release create "$TAG" build/gemelwise.zip --verify-tag --latest --title "GemelWise $TAG" --notes-file "$RUNNER_TEMP/notes.md"
+          else
+            gh release create "$TAG" build/gemelwise.zip --verify-tag --latest --title "GemelWise $TAG" --generate-notes
+          fi

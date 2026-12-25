@@ -282,8 +282,8 @@ def health():
 def update_info():
     """האם יש גרסה חדשה להתקנה המקומית. בענן ובהרצה מהקוד אין מה לעדכן, ולכן לא בודקים."""
     version = _app_version()
-    changes = updates.new_changes() if config.AUTH_MODE == "local" and version != "dev" else []
-    return {"version": version, "changes": changes}
+    return {"version": version,
+            "update": updates.available(version) if config.AUTH_MODE == "local" else None}
 
 
 @app.get("/api/meta")

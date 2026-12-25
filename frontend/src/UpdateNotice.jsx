@@ -35,7 +35,7 @@ export default function UpdateNotice() {
     return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('resize', close); };
   }, [pos]);
 
-  if (!info?.changes?.length) return null;
+  if (!info?.update) return null;
 
   const toggle = () => {
     if (pos) { setPos(null); return; }
@@ -67,12 +67,14 @@ export default function UpdateNotice() {
           <div role="dialog" aria-label="גרסה חדשה זמינה" style={pos}
             className="fixed z-[56] bg-white border border-slate-200 rounded-2xl shadow-2xl p-4 text-xs leading-relaxed text-slate-700">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-slate-900">גרסה חדשה זמינה</h2>
+              <h2 className="text-sm font-bold text-slate-900">גרסה חדשה: {info.update.version}</h2>
               <button onClick={() => setPos(null)} aria-label="סגירה" className="text-slate-400 hover:text-slate-700 cursor-pointer"><X className="w-4 h-4" /></button>
             </div>
-            <div className="mt-1 text-slate-500 max-h-32 overflow-y-auto">
-              {info.changes.map((text) => <p key={text}>{text}</p>)}
-            </div>
+            {info.update.notes.length > 0 && (
+              <ul className="mt-1.5 pr-4 list-disc text-slate-500 max-h-32 overflow-y-auto">
+                {info.update.notes.map((text) => <li key={text}>{text}</li>)}
+              </ul>
+            )}
             <div className="flex gap-1.5 mt-3 mb-2.5">
               {Object.entries(SYSTEMS).map(([key, s]) => (
                 <button key={key} onClick={() => { setSystem(key); setCopied(false); }} aria-pressed={system === key}
@@ -86,7 +88,7 @@ export default function UpdateNotice() {
                 className="bg-slate-900 hover:bg-slate-800 text-amber-400 font-bold px-3 py-1 rounded-lg whitespace-nowrap transition cursor-pointer">{copied ? 'הועתק' : 'העתקה'}</button>
             </div>
             <p>האפליקציה תיפתח מחדש. התיק שלכם נשמר.</p>
-            <p className="mt-2.5 pt-2 border-t border-slate-100 text-[11px] text-slate-400">מותקנת אצלכם: {info.version.split('-')[0]}</p>
+            <p className="mt-2.5 pt-2 border-t border-slate-100 text-[11px] text-slate-400">מותקנת אצלכם: {info.version}</p>
           </div>
         </>
       )}
