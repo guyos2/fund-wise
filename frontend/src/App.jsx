@@ -548,7 +548,7 @@ export default function App() {
               <div className="relative">
                 <Search className="absolute right-3.5 top-3 h-4 w-4 text-slate-400" />
                 <input type="text" autoFocus value={addFundSearch} onChange={(e) => setAddFundSearch(e.target.value)}
-                  placeholder="חיפוש לפי שם הקופה, חברה מנהלת או קוד (למשל: הראל, 968)..."
+                  placeholder="חיפוש לפי שם הקופה, חברה מנהלת או קוד (למשל: השתלמות הראל, 968)..."
                   className="w-full pl-4 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-slate-400 focus:bg-white transition" />
               </div>
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">

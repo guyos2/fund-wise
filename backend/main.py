@@ -26,6 +26,7 @@ sys.path.insert(0, ROOT_DIR)
 import cma_api
 import config
 import datasource
+import fund_search
 import peer_ranking
 import prefs
 import returns
@@ -465,20 +466,10 @@ def rename_watch(dataset: str, fund_id: str, item: RenameItem, user: dict = Depe
 @app.get("/api/search")
 def search(q: str = "", type: str = "הכל", limit: int = 50, user: dict = Depends(current_user)):
     owned = _owned_set(user["id"])
-    term = q.strip()
-    results = []
-    for ds in config.DATASETS:
-        for quote in _period_quotes(ds, _latest(ds)):
-            ptype = _product_type(quote.classification, ds)
-            if type != "הכל" and ptype != type:
-                continue
-            if term and term not in quote.fund_name and term not in quote.managing_corp \
-                    and term not in quote.fund_id:
-                continue
-            results.append(_fund_dict(quote, ds, owned, with_trailing=False))
-            if len(results) >= limit:
-                return results
-    return results
+    items = ((ds, quote) for ds in config.DATASETS for quote in _period_quotes(ds, _latest(ds)))
+    hits = fund_search.search(items, q, _product_type, main_companies=MAJOR_COMPANIES,
+                              type_filter=type, limit=limit)
+    return [_fund_dict(quote, ds, owned, with_trailing=False) for ds, quote in hits]
 
 
 @app.get("/api/category/{dataset}/{fund_id}")

@@ -113,6 +113,7 @@ python3 -m venv .venv
 | `backend/main.py` | ה-API (FastAPI): רשימת מעקב, חיפוש, קבוצות השוואה, ניתוח מעמיק |
 | `cma_api.py` | client ל-CKAN של data.gov.il: קטלוג קרנות ותשואות |
 | `datasource.py` | בחירת מקור הנתונים: `live` (data.gov.il) או `snapshot` (Supabase) |
+| `fund_search.py` | חיפוש קופות להוספה: התאמה לפי מילים, חברות ומסלולים מרכזיים קודם |
 | `peer_ranking.py`, `returns.py` | הגדרת קבוצת השוואה, דירוג וחישובי תשואה |
 | `storage/` | שכבת אחסון: `local_store` (SQLite) ו-`supabase_store` |
 | `config.py` | מזהי ה-datasets, סוגי מוצר, ובחירת מצב אחסון/אימות |
