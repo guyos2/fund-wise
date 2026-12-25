@@ -243,14 +243,14 @@ def _find_quote(dataset: str, fund_id: str):
     return next((q for q in quotes if q.fund_id == fund_id), None)
 
 
-# רק החברות הגדולות (לבקשת המשתמש) — טבלת ההשוואה מצומצמת אליהן. התאמה לפי הכלה
-# בשם התאגיד המנהל (למשל "פניקס" מתאים ל"הפניקס פנסיה וגמל בע"מ").
+# רק החברות הגדולות (לבקשת המשתמש) — טבלת ההשוואה מצומצמת אליהן. התאמה לפי מילה
+# שלמה בשם התאגיד המנהל ("פניקס" מתאים ל"הפניקס פנסיה וגמל", אבל "מור" לא ל"למורים").
 MAJOR_COMPANIES = ["איילון", "הראל", "מגדל", "ילין לפידות", "כלל", "אנליסט",
-                   "אינפיניטי", "מנורה", "פניקס", "מור", "אלטשולר"]
+                   "אינפיניטי", "מנורה", "פניקס", "מור", "אלטשולר", "מיטב"]
 
 
 def _is_major(name: str) -> bool:
-    return any(c in (name or "") for c in MAJOR_COMPANIES)
+    return fund_search.is_main_company(name, MAJOR_COMPANIES)
 
 
 def _major_group(dataset: str, target, owned: set):

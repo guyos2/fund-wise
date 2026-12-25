@@ -152,6 +152,14 @@ def test_deepdive_winrate_and_monthly(client):
     assert "exposures" in d
 
 
+def test_major_companies(main_mod):
+    assert main_mod._is_major('מיטב גמל ופנסיה בע"מ')
+    assert main_mod._is_major('הפניקס פנסיה וגמל בע"מ')
+    assert main_mod._is_major('מור גמל ופנסיה בע"מ')
+    # "מור" בתוך "למורים" אינו חברת מור
+    assert not main_mod._is_major('קרנות השתלמות למורים ולגננות - חברה מנהלת בע"מ')
+
+
 # --------------------------------------------------------------- search ----
 def test_search_lists_funds(client):
     r = client.get("/api/search", params={"q": "", "type": "הכל"})
