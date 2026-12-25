@@ -15,7 +15,6 @@ import requests
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 # טעינת backend/.env לפני ייבוא config (שקורא STORAGE_BACKEND בזמן import).
@@ -28,7 +27,6 @@ import config
 import datasource
 import fund_search
 import peer_ranking
-import prefs
 import returns
 import tracks
 import updates
@@ -341,8 +339,7 @@ def refresh(user: dict = Depends(current_user)):
     return meta()
 
 def build_watchlist(uid: str) -> list:
-    """בונה את רשימת המעקב של המשתמש (עם תשואות, ממוצע קטגוריה, מאז-הצטרפות).
-    משמש גם את ה-endpoint וגם את סקריפט התזכורות — התנהגות זהה בשני המקומות."""
+    """בונה את רשימת המעקב של המשתמש (עם תשואות, ממוצע קטגוריה, מאז-הצטרפות)."""
     products = store.get_user_products(uid)
     owned = {(p.dataset, p.fund_id) for p in products}
 
@@ -377,61 +374,9 @@ def watchlist(user: dict = Depends(current_user)):
     return build_watchlist(user["id"])
 
 
-# ---------- העדפות דיוור (תזכורת חודשית) ----------
-class EmailPrefs(BaseModel):
-    monthly_reminder: bool
-
-
-@app.get("/api/email-prefs")
-def get_email_prefs(user: dict = Depends(current_user)):
-    if config.AUTH_MODE == "local":  # תזכורות מייל דורשות Supabase + Resend
-        return {"monthly_reminder": False}
-    return prefs.get_prefs(user["id"])
-
-
-@app.put("/api/email-prefs")
-def put_email_prefs(body: EmailPrefs, user: dict = Depends(current_user)):
-    if config.AUTH_MODE == "local":
-        raise HTTPException(404, "תזכורות מייל אינן זמינות בהרצה מקומית")
-    prefs.set_reminder(user["id"], body.monthly_reminder)
-    return {"monthly_reminder": body.monthly_reminder}
-
-
-_UNSUB_PAGE = ("<!doctype html><html dir='rtl' lang='he'><meta charset='utf-8'>"
-               "<body style='font-family:Arial,sans-serif;background:#f1f5f9;text-align:center;padding:48px'>"
-               "<div style='background:#fff;max-width:420px;margin:0 auto;padding:32px;border-radius:16px'>"
-               "<h2 style='color:#0f172a'>{title}</h2><p style='color:#64748b'>{msg}</p></div></body></html>")
-
-
-def _unsub(token: str) -> bool:
-    if not token:
-        return False
-    try:
-        return prefs.unsubscribe_by_token(token)
-    except Exception:
-        return False
-
-
-# הערה: הנתיב תחת /api בכוונה — ב-Vercel רק /api/* מנותב ל-FastAPI (vercel.json rewrites).
-@app.get("/api/unsubscribe", response_class=HTMLResponse)
-def unsubscribe(token: str = ""):
-    ok = _unsub(token)
-    title = "הוסרת בהצלחה" if ok else "הקישור אינו תקף"
-    msg = ("לא תקבל/י יותר תזכורות חודשיות. אפשר להחזיר בכל עת מתוך האפליקציה."
-           if ok else "ייתכן שכבר הוסרת. אפשר לנהל התראות מתוך האפליקציה.")
-    return _UNSUB_PAGE.format(title=title, msg=msg)
-
-
-@app.post("/api/unsubscribe")
-def unsubscribe_post(token: str = ""):
-    # Gmail one-click (List-Unsubscribe-Post) — מכבה ללא עמוד.
-    _unsub(token)
-    return {"ok": True}
-
-
 @app.delete("/api/account")
 def delete_account(user: dict = Depends(current_user)):
-    """מחיקה מלאה: חשבון ההתחברות, התיק והעדפות הדיוור (cascade ב-DB)."""
+    """מחיקה מלאה: חשבון ההתחברות והתיק (cascade ב-DB)."""
     if config.AUTH_MODE == "local":
         raise HTTPException(404, "אין חשבון בהרצה מקומית")
     store.delete_user(user["id"])

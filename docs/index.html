@@ -9,7 +9,7 @@
     // הקובץ הזה הוא עמוד הבית גם ב-GitHub Pages וגם בגרסת הענן (tools/build_cloud.sh).
     // בענן: מי שכבר מחובר, או חוזר מהתחברות, עובר ישר לאפליקציה.
     const IS_CLOUD = !/\.github\.io$/.test(location.hostname) && location.protocol !== 'file:';
-    if (IS_CLOUD && (/[?&]code=/.test(location.search)
+    if (IS_CLOUD && (/[?&](code|token_hash|error)=/.test(location.search)
         || Object.keys(localStorage).some((k) => /^sb-.+-auth-token$/.test(k)))) {
       location.replace('/app' + location.search + location.hash);
     }

@@ -174,48 +174,6 @@ def test_search_filters_by_type(client):
     assert r.json() == []  # אין קרנות פנסיה בנתונים הקנויים
 
 
-# --------------------------------------------------------- email-prefs ----
-def test_email_prefs_requires_auth(main_mod):
-    main_mod.app.dependency_overrides.clear()
-    assert TestClient(main_mod.app).get("/api/email-prefs").status_code == 401
-
-
-def test_get_email_prefs(client, main_mod, monkeypatch):
-    monkeypatch.setattr(main_mod.prefs, "get_prefs", lambda uid: {"monthly_reminder": True})
-    r = client.get("/api/email-prefs")
-    assert r.status_code == 200 and r.json() == {"monthly_reminder": True}
-
-
-def test_put_email_prefs_persists(client, main_mod, monkeypatch):
-    calls = []
-    monkeypatch.setattr(main_mod.prefs, "set_reminder", lambda uid, val: calls.append((uid, val)))
-    r = client.put("/api/email-prefs", json={"monthly_reminder": True})
-    assert r.status_code == 200 and r.json() == {"monthly_reminder": True}
-    assert calls == [("u1", True)]
-
-
-# --------------------------------------------------------- unsubscribe ----
-def test_unsubscribe_flips_flag(client, main_mod, monkeypatch):
-    seen = []
-    monkeypatch.setattr(main_mod.prefs, "unsubscribe_by_token",
-                        lambda tok: seen.append(tok) or True)
-    r = client.get("/api/unsubscribe", params={"token": "abc"})
-    assert r.status_code == 200 and "הוסרת בהצלחה" in r.text
-    assert seen == ["abc"]
-
-
-def test_unsubscribe_unknown_token(client, main_mod, monkeypatch):
-    monkeypatch.setattr(main_mod.prefs, "unsubscribe_by_token", lambda tok: False)
-    r = client.get("/api/unsubscribe", params={"token": "nope"})
-    assert r.status_code == 200 and "אינו תקף" in r.text
-
-
-def test_unsubscribe_post_oneclick(client, main_mod, monkeypatch):
-    monkeypatch.setattr(main_mod.prefs, "unsubscribe_by_token", lambda tok: True)
-    r = client.post("/api/unsubscribe", params={"token": "abc"})
-    assert r.status_code == 200 and r.json() == {"ok": True}
-
-
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-v"]))
 
@@ -259,14 +217,6 @@ def test_local_mode_creates_profile_once(local_mod, monkeypatch):
     assert c.get("/api/watchlist").status_code == 200
     assert c.get("/api/watchlist").status_code == 200
     assert st.users == [(1, "local")]
-
-
-def test_local_mode_email_prefs_disabled(local_mod, monkeypatch):
-    monkeypatch.setattr(local_mod, "store", FakeLocalStore())
-    monkeypatch.setattr(local_mod.prefs, "get_prefs", lambda uid: pytest.fail("prefs נקרא במצב local"))
-    c = TestClient(local_mod.app)
-    assert c.get("/api/email-prefs").json() == {"monthly_reminder": False}
-    assert c.put("/api/email-prefs", json={"monthly_reminder": True}).status_code == 404
 
 
 # ------------------------------------------------------------- refresh ----

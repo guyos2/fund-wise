@@ -2,11 +2,11 @@ import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react'
 import {
   ArrowUpDown, X, Search, TrendingUp, Info, Plus, CheckCircle2,
   AlertCircle, Calendar, Layers, Loader2, Trophy, LogOut,
-  MoreVertical, Pencil, Trash2, Bell, BellOff, RefreshCw, SlidersHorizontal,
+  MoreVertical, Pencil, Trash2, RefreshCw, SlidersHorizontal,
   BarChart3, ScanSearch,
 } from 'lucide-react';
 import { api } from './api';
-import { supabase, LOCAL_MODE } from './supabase';
+import { supabase, loginFromUrl, LOCAL_MODE } from './supabase';
 import Login from './Login';
 import UpdateNotice from './UpdateNotice';
 import {
@@ -28,13 +28,13 @@ const ymToInput = (d) => (d && d.length >= 6 ? `${d.slice(0, 4)}-${d.slice(4, 6)
 const inputToYm = (s) => (s ? s.replace('-', '') : null);
 
 export default function App() {
+  const [loginError, setLoginError] = useState(null); // קישור כניסה שפג או נפתח בדפדפן אחר
   const [session, setSession] = useState(undefined); // undefined=טוען, null=לא מחובר
   const [meta, setMeta] = useState(null);
   const [watchlist, setWatchlist] = useState([]);
   const [loadingWatch, setLoadingWatch] = useState(true);
   const [watchlistSearch, setWatchlistSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState(null); // null | 'top' | 'avg' | 'lag'
-  const [reminderOn, setReminderOn] = useState(false); // תזכורת חודשית במייל
   const [refreshing, setRefreshing] = useState(false); // רענון ידני מ-data.gov.il (מצב local)
   const [visibleTf, setVisibleTf] = useState(readStoredTimeframes); // טווחי הזמן שמוצגים להשוואה
 
@@ -71,25 +71,25 @@ export default function App() {
   // במצב local אין התחברות: "session" קבוע כדי שהאפליקציה תיטען מיד.
   useEffect(() => {
     if (LOCAL_MODE) { setSession({ local: true, user: {} }); return undefined; }
-    supabase.auth.getSession().then(({ data }) => setSession(data.session ?? null));
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s ?? null));
-    return () => sub.subscription.unsubscribe();
+    // נרשמים לשינויים רק אחרי שהטיפול בקישור הסתיים, אחרת דף הכניסה מופיע לפני התוצאה.
+    let sub; let cancelled = false;
+    loginFromUrl.then((err) => {
+      if (cancelled) return;
+      setLoginError(err);
+      sub = supabase.auth.onAuthStateChange((_e, s) => {
+        if (s) setLoginError(null);
+        setSession(s ?? null);
+      }).data.subscription;
+    });
+    return () => { cancelled = true; sub?.unsubscribe(); };
   }, []);
 
   // טעינת נתונים רק אחרי התחברות.
   useEffect(() => {
     if (!session) return;
     api.meta().then(setMeta).catch(() => {});
-    if (!LOCAL_MODE) api.emailPrefs().then((p) => setReminderOn(!!p.monthly_reminder)).catch(() => {});
     refreshWatchlist();
   }, [session, refreshWatchlist]);
-
-  // טוגל תזכורת חודשית — אופטימי, חוזר אחורה אם הכתיבה נכשלה.
-  const toggleReminder = useCallback(async () => {
-    const next = !reminderOn;
-    setReminderOn(next);
-    try { await api.setEmailPrefs(next); } catch { setReminderOn(!next); }
-  }, [reminderOn]);
 
   const deleteAccount = useCallback(async () => {
     if (!window.confirm('למחוק את החשבון ואת כל הקופות שהוספתם? אי אפשר לשחזר.')) return;
@@ -239,7 +239,7 @@ export default function App() {
   if (session === undefined) {
     return <div className="min-h-screen bg-slate-100 flex items-center justify-center"><Loader2 className="w-7 h-7 animate-spin text-slate-400" /></div>;
   }
-  if (session === null) return <Login />;
+  if (session === null) return <Login linkError={loginError} />;
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-800 font-sans relative overflow-x-hidden" dir="rtl">
@@ -279,14 +279,6 @@ export default function App() {
               <Plus className="w-4 h-4" /><span className="hidden sm:inline">הוספת מוצר לתיק</span>
             </button>
             {!LOCAL_MODE && (<>
-            <button onClick={toggleReminder} aria-pressed={reminderOn}
-              title={reminderOn ? 'תזכורת חודשית במייל: פעילה — לחצו לביטול' : 'קבלת תזכורת חודשית במייל'}
-              className={`inline-flex items-center justify-center w-9 h-9 border rounded-lg transition cursor-pointer ${
-                reminderOn
-                  ? 'bg-amber-50 border-amber-300 text-amber-600'
-                  : 'border-slate-200 text-slate-400 hover:text-amber-600 hover:border-amber-200'}`}>
-              {reminderOn ? <Bell className="w-4 h-4" /> : <BellOff className="w-4 h-4" />}
-            </button>
             <button onClick={() => supabase.auth.signOut()} title={`יציאה (${session.user?.email || ''})`}
               className="inline-flex items-center justify-center w-9 h-9 border border-slate-200 text-slate-500 hover:text-rose-600 hover:border-rose-200 rounded-lg transition cursor-pointer">
               <LogOut className="w-4 h-4" />

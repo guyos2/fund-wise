@@ -43,11 +43,4 @@ export const api = {
       body: JSON.stringify({ join_date: joinDate }),
     }),
   deleteAccount: () => j('/api/account', { method: 'DELETE' }),
-  emailPrefs: () => j('/api/email-prefs'),
-  setEmailPrefs: (monthlyReminder) =>
-    j('/api/email-prefs', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ monthly_reminder: monthlyReminder }),
-    }),
 };

@@ -77,14 +77,11 @@ cd frontend && npm run test:watch      # frontend במצב watch
 | דירוג / peer group / דגל ביצועים | `test_peer_ranking.py` | 1 | בידוד לפי peer_key, מקום, אחוזון, צבעים |
 | ייבוא הר-הביטוח | `test_harbituach_import.py` | 1 | כותרת דינמית, סיווג, התאמת חברה, bulk |
 | מיפוי snapshot (CKAN↔עמודות) | `test_datasource.py` | 1 | FIELD_MAP שלם, round-trip, הזנה ל-to_quote |
-| סיווג tiles צד-שרת (`kpi.py`) | `test_kpi.py` | 1 | ספי ±1%, חסר-נתונים, ספירות — **משקף את `logic.test.js`** |
-| תזכורת חודשית — אצווה + מייל (`reminders.py`) | `test_reminders.py` | 1 | `is_due`, `select_batch` (תקרה/סדר/tiebreak), subject+HTML |
 | `/api/meta` (ציבורי) | `test_api.py` | 2 | 200, period |
 | `/api/watchlist` + אימות | `test_api.py` | 2 | 401 בלי טוקן, catAvgYtd, peerCount, sinceJoin |
 | `/api/category` | `test_api.py` | 2 | focused+peers, מיון, sinceJoin למתחרים, 404 |
 | `/api/deepdive` | `test_api.py` | 2 | win-rate, monthlyHistory, exposures |
 | `/api/search` | `test_api.py` | 2 | רשימה, סינון לפי type |
-| `/api/email-prefs` + `/unsubscribe` | `test_api.py` | 2 | 401 בלי טוקן, GET/PUT העדפה, הסרה לפי token (תקף/לא-תקף/one-click) |
 | לוגיקת frontend (סטטוס/KPI/סינון) | `frontend/src/logic.test.js` | 1 (Vitest) | `fundStatus` (ספים/גבולות), `computeKpiStats`, `filterWatchlist` (קוד/שם/כינוי/סוג/סטטוס) |
 | מקור נתונים live | `test_cma_api.py` | 3 `@live` | datasets חיים מחזירים נתונים תקינים |
 | זהות live↔snapshot | `test_snapshot_parity.py` | 3 `@live` | ספירות + היסטוריה byte-identical |
@@ -99,4 +96,4 @@ cd frontend && npm run test:watch      # frontend במצב watch
 
 `.github/workflows/tests.yml` מריץ שני jobs על כל push/PR — `backend` (pytest מהיר) ו-`frontend`
 (Vitest) — בלי רשת, בלי secrets. אדום חוסם. workflows נפרדים (עם secrets, לא חוסמים מיזוג):
-`snapshot.yml` — רענון ה-snapshot השבועי; `reminders.yml` — שליחת התזכורת החודשית היומית (≤100/יום).
+`snapshot.yml` — רענון ה-snapshot, פעם ביום.

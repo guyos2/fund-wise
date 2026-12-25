@@ -6,11 +6,11 @@
 |---|---|
 | Supabase | חשבונות, תיקים ועותק של נתוני הקרנות |
 | Vercel | האתר וה-API |
-| GitHub Actions | רענון נתונים ותזכורות, פעם ביום |
-| Resend | מיילים: קוד התחברות ותזכורת חודשית (אופציונלי) |
+| GitHub Actions | רענון נתונים, פעם ביום |
+| Resend | שליחת קישורי כניסה במייל (אופציונלי) |
 
 ## 1. Supabase
-1. ב-**SQL Editor** מריצים את שלושת הקבצים שבתיקיית `supabase/`.
+1. ב-**SQL Editor** מריצים את שני קובצי ה-SQL שבתיקיית `supabase/`.
 2. **Authentication → Providers → Google**: מפעילים, ומדביקים Client ID ו-Secret מ-Google Cloud
    (Credentials → OAuth client ID → Web application). ה-Callback URL ש-Supabase מציג נכנס שם
    ל-Authorized redirect URIs.
@@ -44,13 +44,13 @@ data.gov.il לא זמין, האתר ממשיך להציג את החודש המל
 
 GitHub מכבה ריצות מתוזמנות בריפו ציבורי אחרי 60 יום בלי פעילות. מפעילים מחדש באותו מסך.
 
-## 4. מיילים עם Resend (אופציונלי)
+## 4. כניסה עם קישור למייל (אופציונלי)
 1. ב-Resend מוסיפים דומיין ומאמתים אותו. בלי דומיין מאומת Resend שולח רק לכתובת של בעל החשבון.
-2. **קוד התחברות**: ב-Supabase, הגדרות SMTP של Authentication: שרת `smtp.resend.com`, פורט `465`,
-   משתמש `resend`, סיסמה: מפתח API של Resend. בתבניות המייל **Magic Link** ו-**Confirm signup**
-   צריך להופיע `{{ .Token }}`, אחרת נשלח קישור ולא קוד. ואז `VITE_EMAIL_LOGIN=true` ב-Vercel.
-3. **תזכורת חודשית**: ב-GitHub, Secret בשם `RESEND_API_KEY`, ו-Variables בשם `REMINDER_FROM`
-   (כתובת בדומיין המאומת) ו-`APP_URL` (כתובת האתר). בלי `REMINDER_FROM` לא נשלח כלום.
+2. ב-Supabase, הגדרות SMTP של Authentication: שרת `smtp.resend.com`, פורט `465`, משתמש `resend`,
+   סיסמה: מפתח API של Resend, וכתובת שולח בדומיין המאומת.
+3. בתבניות המייל **Magic link** ו-**Confirm signup** מדביקים את `supabase/login_email.html`. בלי
+   זה הקישור עובד רק בדפדפן שבו ביקשו אותו, ולא כשפותחים את המייל בטלפון.
+4. ב-Vercel: `VITE_EMAIL_LOGIN` = `true`, ופריסה מחדש. בתצוגה מקדימה האפשרות מוצגת תמיד.
 
 ## 5. פתיחה לציבור
 - עמוד הבית של הענן הוא אותו קובץ, `docs/index.html`; האפליקציה עצמה ב-`/app`.
