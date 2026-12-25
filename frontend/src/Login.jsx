@@ -14,7 +14,7 @@ export default function Login({ onBack }) {
     setErr(null);
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: window.location.origin },
+      options: { redirectTo: `${window.location.origin}/` },
     });
     if (error) setErr(error.message);
   };
@@ -24,7 +24,7 @@ export default function Login({ onBack }) {
     setBusy(true); setErr(null); setMsg(null);
     const { error } = await supabase.auth.signInWithOtp({
       email: email.trim(),
-      options: { shouldCreateUser: true, emailRedirectTo: window.location.origin },
+      options: { shouldCreateUser: true, emailRedirectTo: `${window.location.origin}/` },
     });
     setBusy(false);
     if (error) setErr(error.message);
