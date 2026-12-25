@@ -22,6 +22,11 @@ class SupabaseStore(Storage):
     def create_user(self, display_name: str) -> int:
         raise NotImplementedError("משתמשים מנוהלים ע\"י Supabase Auth")
 
+    def delete_user(self, user_id: str) -> None:
+        """מוחק את המשתמש מ-Supabase Auth. user_products ו-email_prefs נמחקות איתו
+        (on delete cascade)."""
+        self.client.auth.admin.delete_user(user_id)
+
     # --- מוצרי משתמש ---
     def get_user_products(self, user_id: str) -> List[UserProduct]:
         res = (self.client.table("user_products").select("*")

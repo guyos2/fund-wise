@@ -91,6 +91,18 @@ export default function App() {
     try { await api.setEmailPrefs(next); } catch { setReminderOn(!next); }
   }, [reminderOn]);
 
+  const deleteAccount = useCallback(async () => {
+    if (!window.confirm('למחוק את החשבון ואת כל הקופות שהוספתם? אי אפשר לשחזר.')) return;
+    try {
+      await api.deleteAccount();
+    } catch {
+      window.alert('המחיקה נכשלה. נסו שוב בעוד רגע.');
+      return;
+    }
+    // scope local: המשתמש כבר לא קיים בשרת, צריך רק לנקות את הדפדפן
+    await supabase.auth.signOut({ scope: 'local' });
+  }, []);
+
   // רענון ידני (מצב local): השרת מנקה את הזיכרון ומושך מחדש מ-data.gov.il.
   const refreshData = useCallback(async () => {
     setRefreshing(true);
@@ -421,6 +433,14 @@ export default function App() {
           נתונים נכון ל-{gemelMeta?.periodLabel || '—'} · מקור: גמל-נט
         </p>
       </main>
+
+      {!LOCAL_MODE && (
+        <footer className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-8 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-500">
+          <span>מחובר: <bdi>{session.user?.email}</bdi></span>
+          <a href="/privacy" className="underline hover:text-slate-800">מדיניות פרטיות</a>
+          <button onClick={deleteAccount} className="underline hover:text-rose-600 cursor-pointer">מחיקת חשבון</button>
+        </footer>
+      )}
 
       {/* MOBILE: full-screen comparison sheet */}
       {isPanelOpen && (

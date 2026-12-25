@@ -32,9 +32,9 @@ import reminders  # noqa: E402
 from main import build_watchlist  # noqa: E402  (מייבא את אותה לוגיקה כמו ה-endpoint)
 
 RESEND_API = "https://api.resend.com/emails"
-APP_URL = os.environ.get("APP_URL", "https://funds-yt1u.vercel.app")
-UNSUB_BASE = os.environ.get("UNSUBSCRIBE_BASE", APP_URL).rstrip("/")
-FROM = os.environ.get("REMINDER_FROM", "onboarding@resend.dev")
+APP_URL = (os.environ.get("APP_URL") or "https://funds-yt1u.vercel.app").rstrip("/")
+UNSUB_BASE = (os.environ.get("UNSUBSCRIBE_BASE") or APP_URL).rstrip("/")
+FROM = os.environ.get("REMINDER_FROM") or "onboarding@resend.dev"  # משתנה GitHub לא מוגדר מגיע ריק
 TEST_TO = os.environ.get("REMINDER_TEST_TO")
 DAILY_LIMIT = int(os.environ.get("DAILY_LIMIT", "100"))
 

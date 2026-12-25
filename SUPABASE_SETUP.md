@@ -1,40 +1,57 @@
-# הקמת אימות (Supabase) — צ'קליסט חד-פעמי
+# גרסת הענן: הקמה ותפעול
 
-כל השלבים כאן הם בחשבון שלך (רק אתה יכול). בסוף תמלא 4 ערכים בקבצי `.env`, ואני אחבר ואוודא את הקוד.
+אותו קוד רץ בשני מצבים. בלי משתני הסביבה שכאן הוא רץ מקומית, בלי חשבון.
 
-## 1. יצירת פרויקט
-1. היכנס ל-https://supabase.com → **New project** (חינם). בחר שם וסיסמת DB.
-2. אחרי שנוצר: **Project Settings → API**. העתק:
-   - **Project URL** → `SUPABASE_URL` + `VITE_SUPABASE_URL`
-   - **anon public** key → `VITE_SUPABASE_ANON_KEY`
-   - **service_role** key (סודי!) → `SUPABASE_SERVICE_ROLE_KEY`
-   - **JWT Secret** (תחת JWT Settings) → `SUPABASE_JWT_SECRET`
+| רכיב | תפקיד |
+|---|---|
+| Supabase | חשבונות, תיקים ועותק של נתוני הקרנות |
+| Vercel | האתר וה-API |
+| GitHub Actions | רענון נתונים ותזכורות, פעם ביום |
+| Resend | מיילים: קוד התחברות ותזכורת חודשית (אופציונלי) |
 
-## 2. הפעלת התחברות עם Google
-1. **Authentication → Providers → Google → Enable**.
-2. Supabase יציג **Callback URL** (למשל `https://xxxx.supabase.co/auth/v1/callback`) — העתק אותו.
-3. ב-Google Cloud Console (https://console.cloud.google.com):
-   - **APIs & Services → OAuth consent screen** → הגדר (External, שם אפליקציה, מייל).
-   - **Credentials → Create Credentials → OAuth client ID → Web application**.
-   - תחת **Authorized redirect URIs** הדבק את ה-Callback URL מ-Supabase.
-   - העתק את **Client ID** + **Client Secret** → הדבק אותם בחזרה ב-Supabase (Google provider) → Save.
+## 1. Supabase
+1. ב-**SQL Editor** מריצים את שלושת הקבצים שבתיקיית `supabase/`.
+2. **Authentication → Providers → Google**: מפעילים, ומדביקים Client ID ו-Secret מ-Google Cloud
+   (Credentials → OAuth client ID → Web application). ה-Callback URL ש-Supabase מציג נכנס שם
+   ל-Authorized redirect URIs.
+3. ב-Google Cloud, במסך ההסכמה של OAuth, האפליקציה צריכה להיות **In production**. במצב Testing
+   רק משתמשי בדיקה יכולים להתחבר. כתובת מדיניות הפרטיות: `https://<האתר>/privacy`.
+4. **Authentication → URL Configuration**: כתובת האתר ב-Site URL וב-Redirect URLs.
 
-## 3. הפעלת מייל + OTP
-- **Authentication → Providers → Email** — מופעל כברירת מחדל. זה תומך ב-OTP (קוד חד-פעמי) דרך `signInWithOtp`.
-- (ברירת המחדל: Supabase שולח את המיילים. לנפח גבוה מגדירים SMTP משלך, אבל להתחלה זה מספיק.)
+## 2. Vercel
+מחברים את הריפו לפרויקט ומגדירים ל-Production:
 
-## 4. יצירת הטבלה + RLS
-- **SQL Editor** → הדבק את התוכן של [`supabase/schema.sql`](supabase/schema.sql) → **Run**.
-- זה יוצר את `user_products` עם Row-Level Security (כל משתמש רק את השורות שלו).
+| משתנה | ערך |
+|---|---|
+| `SUPABASE_URL`, `VITE_SUPABASE_URL` | כתובת הפרויקט |
+| `SUPABASE_SERVICE_ROLE_KEY` | מפתח סודי, לשרת בלבד |
+| `VITE_SUPABASE_ANON_KEY` | המפתח הציבורי |
+| `STORAGE_BACKEND` | `supabase` |
+| `DATA_SOURCE` | `snapshot` |
+| `VITE_CONTACT_EMAIL` | כתובת לפניות, מוצגת במדיניות הפרטיות |
+| `VITE_EMAIL_LOGIN` | `true`, רק אחרי סעיף 4 |
 
-## 5. מילוי ה-.env
-- `backend/.env` ← לפי `backend/.env.example` (URL + service_role + JWT secret + `STORAGE_BACKEND=supabase`).
-- `frontend/.env` ← לפי `frontend/.env.example` (URL + anon key).
+משתני `VITE_` נצרבים בבנייה, ולכן אחרי שינוי צריך לפרוס מחדש.
 
-## אחרי זה
-תגיד לי "סיימתי" (או תדביק את 4 הערכים), ואני:
-- אוסיף התחברות ב-frontend (כפתור Google + מסך OTP) ו-gating של האפליקציה מאחורי login.
-- אאמת JWT ב-backend ואחליף את `_default_user()` במשתמש המחובר.
-- אממש את `storage/supabase_store.py` מול הטבלה.
-- אעביר את 14 הקופות הקיימות שלך לחשבון שלך (מיגרציה חד-פעמית).
-- אריץ ואוודא מקצה לקצה (Google + OTP + בידוד נתונים).
+## 3. רענון הנתונים
+ב-GitHub, תחת Settings → Secrets and variables → Actions:
+- **Secrets**: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`
+- **Variables**: `CLOUD` = `on`
+
+`snapshot.yml` רץ פעם ביום ומשלים כל חודש שחסר, ועוד חודשיים אחורה לתיקונים בדיעבד. אם
+data.gov.il לא זמין, האתר ממשיך להציג את החודש המלא האחרון, הריצה נכשלת ו-GitHub שולח מייל.
+הרצה ידנית: Actions → Refresh fund snapshot → Run workflow.
+
+GitHub מכבה ריצות מתוזמנות בריפו ציבורי אחרי 60 יום בלי פעילות. מפעילים מחדש באותו מסך.
+
+## 4. מיילים עם Resend (אופציונלי)
+1. ב-Resend מוסיפים דומיין ומאמתים אותו. בלי דומיין מאומת Resend שולח רק לכתובת של בעל החשבון.
+2. **קוד התחברות**: ב-Supabase, הגדרות SMTP של Authentication: שרת `smtp.resend.com`, פורט `465`,
+   משתמש `resend`, סיסמה: מפתח API של Resend. בתבניות המייל **Magic Link** ו-**Confirm signup**
+   צריך להופיע `{{ .Token }}`, אחרת נשלח קישור ולא קוד. ואז `VITE_EMAIL_LOGIN=true` ב-Vercel.
+3. **תזכורת חודשית**: ב-GitHub, Secret בשם `RESEND_API_KEY`, ו-Variables בשם `REMINDER_FROM`
+   (כתובת בדומיין המאומת) ו-`APP_URL` (כתובת האתר). בלי `REMINDER_FROM` לא נשלח כלום.
+
+## 5. פתיחה לציבור
+- ממלאים את `CLOUD_URL` ב-`docs/index.html`, ואז מופיע בעמוד הבית הקישור לחשבון אונליין.
+- עוברים על `frontend/src/Privacy.jsx` עם עורך דין.

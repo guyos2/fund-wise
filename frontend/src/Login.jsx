@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Loader2, Mail, ArrowRight } from 'lucide-react';
-import { supabase } from './supabase';
+import { supabase, EMAIL_LOGIN } from './supabase';
 
 export default function Login({ onBack }) {
   const [email, setEmail] = useState('');
@@ -60,6 +60,7 @@ export default function Login({ onBack }) {
           התחבר עם Google
         </button>
 
+        {EMAIL_LOGIN && (<>
         <div className="flex items-center gap-3 my-4 text-xs text-slate-400">
           <div className="flex-1 h-px bg-slate-200" /> או <div className="flex-1 h-px bg-slate-200" />
         </div>
@@ -89,9 +90,14 @@ export default function Login({ onBack }) {
               className="w-full text-xs text-slate-500 hover:text-slate-700 cursor-pointer">← שנה כתובת מייל</button>
           </form>
         )}
+        </>)}
 
         {msg && <p className="text-xs text-emerald-600 mt-3">{msg}</p>}
         {err && <p className="text-xs text-rose-600 mt-3">{err}</p>}
+        <p className="text-[11px] text-slate-500 mt-4 leading-relaxed">
+          בהתחברות נשמרים אצלנו כתובת המייל והקופות שתוסיפו.{' '}
+          <a href="/privacy" className="underline hover:text-slate-700">מדיניות פרטיות</a>
+        </p>
         {onBack && (
           <button type="button" onClick={onBack}
             className="w-full text-xs text-slate-500 hover:text-slate-700 cursor-pointer mt-4">→ חזרה לעמוד הבית</button>

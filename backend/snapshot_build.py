@@ -1,19 +1,20 @@
 """בונה/מרענן את ה-snapshot ב-Supabase מתוך data.gov.il.
 
 שימוש:
-  python backend/snapshot_build.py              # refresh: רק החודש האחרון (הריצה החודשית)
+  python backend/snapshot_build.py              # refresh: מה שחסר + 2 חודשים אחורה (הריצה היומית)
+  python backend/snapshot_build.py --check      # בדיקת גישה ל-data.gov.il, בלי לכתוב
   python backend/snapshot_build.py --backfill   # מילוי כל החודשים מ-START_PERIOD (חד-פעמי)
 
 דורש משתני סביבה: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.
 (לוקאלית הם נטענים מ-backend/.env; ב-GitHub Action — מ-secrets.)
 
 יעיל ועדין על data.gov.il: מושך לפי *חודש* (fetch_period_records, מדפדף), לא לפי קופה.
-backfill = ~24 חודשים × 2 datasets ≈ ~48 קריאות בלבד. refresh = 2 קריאות.
+backfill = ~24 חודשים × 2 datasets ≈ ~48 קריאות בלבד. refresh רגיל = ~6 קריאות.
 """
 import argparse
 import os
 import sys
-from datetime import datetime
+from datetime import datetime, timezone
 
 from dotenv import load_dotenv
 
@@ -28,6 +29,7 @@ import config
 import datasource  # FIELD_MAP, NUMERIC_CKAN — אותו מיפוי שהקורא משתמש בו
 
 START_PERIOD = "202401"  # ה-resource של data.gov.il מתחיל ב-2024
+RECHECK_MONTHS = 2       # חודשים שכבר נשמרו ונמשכים שוב, לתיקונים בדיעבד
 _BATCH = 500             # upsert בקבוצות
 
 
@@ -68,18 +70,38 @@ def _upsert(client, rows):
         client.table("fund_monthly").upsert(rows[i:i + _BATCH]).execute()
 
 
-def build(backfill: bool):
-    from supabase import create_client
-    client = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_ROLE_KEY"])
+def periods_to_load(stored, latest: str, backfill: bool = False):
+    """אילו חודשים למשוך. ברענון רגיל: כל חודש שפורסם מאז הרענון הקודם, ועוד
+    RECHECK_MONTHS אחורה כדי לקלוט תיקונים בדיעבד. כך ריצה שפוספסה לא משאירה חור."""
+    if backfill or not stored:
+        return _month_range(START_PERIOD, latest)
+    y, m = divmod(int(stored[:4]) * 12 + int(stored[4:6]) - 1 - RECHECK_MONTHS, 12)
+    return _month_range(max(START_PERIOD, f"{y:04d}{m + 1:02d}"), latest)
+
+
+def check():
+    """בדיקת גישה ל-data.gov.il בלבד: בלי Supabase ובלי לכתוב כלום."""
+    for ds in config.DATASETS:
+        latest = cma_api.latest_period(ds)
+        print(f"{ds}: latest={latest} rows={len(cma_api.fetch_period_records(ds, latest))}")
+
+
+def build(backfill: bool, client=None):
+    if client is None:
+        from supabase import create_client
+        client = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_ROLE_KEY"])
 
     for ds in config.DATASETS:
         latest = cma_api.latest_period(ds)
-        periods = _month_range(START_PERIOD, latest) if backfill else [latest]
+        meta = client.table("snapshot_meta").select("latest_period").eq("dataset", ds).execute().data
+        stored = meta[0]["latest_period"] if meta else None
         total = 0
-        for period in periods:
+        for period in periods_to_load(stored, latest, backfill):
             recs = cma_api.fetch_period_records(ds, period)
             if not recs:
-                continue
+                # עוצרים לפני עדכון snapshot_meta: האפליקציה ממשיכה להציג את החודש
+                # המלא הקודם, וההרצה הבאה מנסה שוב.
+                raise RuntimeError(f"{ds} {period}: לא התקבלו נתונים מ-data.gov.il")
             # dedupe לפי fund_id בתוך אותו חודש (ליתר ביטחון מול ה-PK)
             rows = list({r["fund_id"]: r for r in (_record_to_row(ds, x) for x in recs)}.values())
             _upsert(client, rows)
@@ -91,7 +113,7 @@ def build(backfill: bool):
             "dataset": ds,
             "latest_period": latest,
             "updated_at": updated.isoformat() if updated else None,
-            "refreshed_at": datetime.utcnow().isoformat(),
+            "refreshed_at": datetime.now(timezone.utc).isoformat(),
         }).execute()
         print(f"{ds}: latest={latest} updated={updated} total_rows={total}")
 
@@ -99,9 +121,11 @@ def build(backfill: bool):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--backfill", action="store_true",
-                    help=f"מילוי כל החודשים מ-{START_PERIOD} (חד-פעמי). בלי הדגל — רק החודש האחרון.")
+                    help=f"מילוי כל החודשים מ-{START_PERIOD}. בלי הדגל: מה שחסר, ועוד {RECHECK_MONTHS} חודשים אחורה.")
+    ap.add_argument("--check", action="store_true", help="רק בודק גישה ל-data.gov.il, בלי לכתוב")
     args = ap.parse_args()
-    mode = "backfill" if args.backfill else "refresh"
-    print(f"snapshot build [{mode}] — start {datetime.utcnow().isoformat()}")
-    build(args.backfill)
+    if args.check:
+        check()
+    else:
+        build(args.backfill)
     print("done.")

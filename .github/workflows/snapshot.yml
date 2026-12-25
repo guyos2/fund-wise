@@ -1,22 +1,23 @@
 name: Refresh fund snapshot
 
 # רענון ה-snapshot ב-Supabase מתוך data.gov.il.
-# - אוטומטי: כל יום שני ב-06:00 UTC (data.gov.il מתעדכן חודשית; שבועי תופס כל חודש חדש).
-# - ידני: workflow_dispatch, עם אופציית backfill למילוי כל ההיסטוריה פעם אחת.
+# - אוטומטי: פעם ביום. data.gov.il מתעדכן חודשית, אז ברוב הימים אין חדש; ריצה יומית
+#   מביאה חודש חדש תוך יום, וגם שומרת על פרויקט Supabase חינמי מהשהיה בגלל חוסר פעילות.
+# - ידני: workflow_dispatch, עם אופציית backfill למילוי כל ההיסטוריה מחדש.
+# פועל רק כשמשתנה הריפו CLOUD הוא "on" (ראו SUPABASE_SETUP.md), ולכן לא בעותקים.
 on:
   schedule:
-    - cron: '0 6 * * 1'
+    - cron: '37 4 * * *'
   workflow_dispatch:
     inputs:
       backfill:
-        description: 'מילוי מלא של כל החודשים (backfill) במקום רק החודש האחרון'
+        description: 'מילוי מלא של כל החודשים (backfill) במקום רק מה שחסר'
         type: boolean
         default: false
 
 jobs:
   refresh:
-    # שייך לפריסת הענן (Supabase secrets) — לא רץ בעותקים ציבוריים של הריפו.
-    if: github.repository == 'guyos2/funds'
+    if: vars.CLOUD == 'on'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

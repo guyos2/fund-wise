@@ -5,7 +5,7 @@ name: Monthly reminder emails
 # ידני: workflow_dispatch עם --dry-run לבדיקה בלי לשלוח.
 on:
   schedule:
-    - cron: '0 7 * * *'   # כל יום 07:00 UTC
+    - cron: '23 7 * * *'   # כל יום, אחרי רענון הנתונים
   workflow_dispatch:
     inputs:
       dry_run:
@@ -15,8 +15,8 @@ on:
 
 jobs:
   send:
-    # שייך לפריסת הענן (Supabase secrets) — לא רץ בעותקים ציבוריים של הריפו.
-    if: github.repository == 'guyos2/funds'
+    # רק בפריסת הענן, ורק אחרי שהוגדרה כתובת שולח מאומתת ב-Resend.
+    if: vars.CLOUD == 'on' && vars.REMINDER_FROM != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

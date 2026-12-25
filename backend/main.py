@@ -304,9 +304,22 @@ def meta():
 # ---------- רענון ידני (מצב local) ----------
 # בהרצה מקומית הנתונים נשמרים בזיכרון לכל חיי התהליך. הכפתור בממשק מנקה את הזיכרון
 # כדי למשוך מחדש מ-data.gov.il (למשל אחרי פרסום חודש חדש) בלי להפעיל את השרת מחדש.
-# בפרודקשן הנתונים מגיעים מה-snapshot השבועי, ולכן ה-endpoint זמין רק ב-local.
+# בפרודקשן הנתונים מגיעים מה-snapshot היומי, ולכן ה-endpoint זמין רק ב-local.
 REFRESH_MIN_INTERVAL = 30  # שניות — מונע הצפה של data.gov.il בלחיצות חוזרות
 _last_refresh = 0.0
+# בענן אין כפתור: שרת שנשאר דולק מנקה את הזיכרון פעם בשעה, אחרת לא היה רואה את
+# הרענון היומי של ה-snapshot.
+SNAPSHOT_CACHE_TTL = 3600
+_caches_since = time.time()
+
+
+@app.middleware("http")
+async def expire_snapshot_caches(request, call_next):
+    global _caches_since
+    if datasource.MODE == "snapshot" and time.time() - _caches_since > SNAPSHOT_CACHE_TTL:
+        clear_data_caches()
+        _caches_since = time.time()
+    return await call_next(request)
 
 
 def clear_data_caches() -> None:
@@ -413,6 +426,17 @@ def unsubscribe(token: str = ""):
 def unsubscribe_post(token: str = ""):
     # Gmail one-click (List-Unsubscribe-Post) — מכבה ללא עמוד.
     _unsub(token)
+    return {"ok": True}
+
+
+@app.delete("/api/account")
+def delete_account(user: dict = Depends(current_user)):
+    """מחיקה מלאה: חשבון ההתחברות, התיק והעדפות הדיוור (cascade ב-DB)."""
+    if config.AUTH_MODE == "local":
+        raise HTTPException(404, "אין חשבון בהרצה מקומית")
+    store.delete_user(user["id"])
+    for token in [t for t, (u, _) in list(_user_cache.items()) if u["id"] == user["id"]]:
+        _user_cache.pop(token, None)
     return {"ok": True}
 
 

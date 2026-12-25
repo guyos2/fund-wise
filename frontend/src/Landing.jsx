@@ -4,6 +4,9 @@ import {
   Layers, FileQuestion, HandCoins, LogIn, Search, LayoutDashboard,
 } from 'lucide-react';
 import Login from './Login';
+import { EMAIL_LOGIN } from './supabase';
+
+const LOCAL_INSTALL_URL = 'https://guyos2.github.io/fund-wise/#install';
 
 // עמוד נחיתה למשתמש לא מחובר. ה-CTA פותח את מסך ההתחברות הקיים.
 
@@ -51,7 +54,7 @@ const FEATURES = [
 ];
 
 const STEPS = [
-  { icon: LogIn, title: 'מתחברים', body: 'עם Google או קוד למייל. בלי תעודת זהות ובלי פרטי חשבון.' },
+  { icon: LogIn, title: 'מתחברים', body: `עם Google${EMAIL_LOGIN ? ' או קוד למייל' : ''}. בלי תעודת זהות ובלי פרטי חשבון.` },
   { icon: Search, title: 'מוסיפים את הקופות', body: 'מחפשים לפי שם החברה, שם המסלול או קוד הקופה.' },
   { icon: LayoutDashboard, title: 'בודקים פעם בחודש', body: 'הדשבורד מתעדכן עם כל פרסום של רשות שוק ההון. דקה, וסיימת.' },
 ];
@@ -64,7 +67,11 @@ const FAQ = [
   },
   {
     q: 'צריך למסור פרטים אישיים?',
-    a: 'לא. רק בוחרים את הקופות מהרשימה. אין צורך בתעודת זהות, בדוח אישי או בחיבור לחשבון.',
+    a: 'רק כתובת מייל, להתחברות. את הקופות בוחרים מהרשימה, בלי תעודת זהות, בלי סכומים ובלי חיבור לחשבון בנק. אפשר למחוק את החשבון וכל מה שנשמר בו בכל רגע.',
+  },
+  {
+    q: 'אפשר בלי חשבון?',
+    a: 'כן. יש גרסה שמתקינים במחשב, בלי הרשמה, והתיק נשמר רק אצלכם. הקישור נמצא בראש העמוד.',
   },
   {
     q: 'זה ייעוץ השקעות?',
@@ -129,6 +136,10 @@ export default function Landing() {
             <Cta onClick={start}>בדוק את הקופות שלי</Cta>
             <a href="#how" className="text-sm font-semibold text-slate-600 hover:text-slate-900">איך זה עובד?</a>
           </div>
+          <p className="mt-4 text-sm text-slate-600">
+            מעדיפים שהתיק יישמר רק אצלכם?{' '}
+            <a href={LOCAL_INSTALL_URL} className="font-semibold underline hover:text-slate-900">התקנה במחשב, בלי חשבון</a>
+          </p>
           <p className="mt-5 text-xs text-slate-500 flex items-center gap-1.5">
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
             חינם · נתונים רשמיים של רשות שוק ההון · בלי סוכנים
@@ -259,7 +270,8 @@ export default function Landing() {
           <Logo />
           <p className="text-xs text-slate-500 max-w-xl leading-relaxed">
             המידע באתר מבוסס על נתוני גמל-נט ופנסיה-נט של רשות שוק ההון, ביטוח וחיסכון, ואינו מהווה ייעוץ השקעות או ייעוץ פנסיוני.
-            תשואות עבר אינן מבטיחות תשואות בעתיד.
+            תשואות עבר אינן מבטיחות תשואות בעתיד.{' '}
+            <a href="/privacy" className="underline hover:text-slate-700">מדיניות פרטיות</a>
           </p>
         </div>
       </footer>

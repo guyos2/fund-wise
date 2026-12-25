@@ -158,6 +158,7 @@
           <a class="btn btn-primary" href="#install"><svg class="bi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3"/><path d="m7 10 5 5 5-5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg>התקנה חינם</a>
           <a class="btn btn-ghost" href="https://github.com/guyos2/fund-wise">קוד פתוח ב-GitHub</a>
         </div>
+        <p class="note" id="cloud" hidden>לא מסתדרים עם ההתקנה? <a>פתחו חשבון אונליין</a>, בלי להתקין כלום.</p>
         <p class="note">התקנה לוקאלית ופרטית · בלי חשבון · בלי פרטים אישיים</p>
       </div>
 
@@ -256,6 +257,13 @@
   </footer>
 
   <script>
+    // כתובת גרסת הענן. ריק = הקישור לחשבון אונליין מוסתר.
+    const CLOUD_URL = '';
+    if (CLOUD_URL) {
+      document.querySelector('#cloud a').href = CLOUD_URL;
+      document.getElementById('cloud').hidden = false;
+    }
+
     const install = document.querySelector('.install');
     const setOs = (os) => {
       install.dataset.os = os;
