@@ -118,10 +118,7 @@
     /* install */
     .install { background: var(--ink); color: #e2e8f0; border-radius: 24px; padding: 40px; }
     .install h2 { color: #fff; }
-    .steps { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; margin-bottom: 24px; }
-    .step b { display: block; color: var(--amber); font-size: 14px; font-weight: 800; margin-bottom: 4px; }
-    .step p { margin: 0; font-size: 15px; color: #cbd5e1; }
-    .step a { color: #fff; }
+    .how { margin: 0 0 16px; font-size: 16px; color: #cbd5e1; }
     .code { position: relative; background: #020617; border: 1px solid #1e293b; border-radius: 14px;
             padding: 18px 88px 18px 20px; direction: ltr; text-align: left; }
     .code pre { margin: 0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px;
@@ -147,7 +144,6 @@
     @media (max-width: 860px) {
       .hero { grid-template-columns: 1fr; gap: 32px; padding-top: 16px; }
       .grid { grid-template-columns: 1fr 1fr; }
-      .steps { grid-template-columns: 1fr; }
       .stats { grid-template-columns: 1fr; }
       .cost { padding: 28px 20px; border-radius: 18px; }
       .install { padding: 28px 20px; border-radius: 18px; }
@@ -251,13 +247,8 @@
         <div class="only-cloud">
           <span data-cloud><a class="btn btn-amber">פתיחת חשבון בחינם</a></span>
         </div>
-        <div class="steps only-local">
-          <div class="step"><b>1 · מדביקים את הפקודה לטרמינל</b>
-            <p>ההתקנה לוקחת כדקה.</p></div>
-          <div class="step"><b>2 · זהו</b>
-            <p class="only-mac">האפליקציה נפתחת בדפדפן. בפעם הבאה פותחים את <bdi dir="ltr">GemelWise</bdi> מתיקיית היישומים או מ-Spotlight.</p>
-            <p class="only-win">האפליקציה נפתחת בדפדפן. בפעם הבאה פותחים את <bdi dir="ltr">GemelWise</bdi> משולחן העבודה או מתפריט התחל.</p></div>
-        </div>
+        <p class="how only-mac">פותחים את הטרמינל, מעתיקים ומריצים את הפקודה.</p>
+        <p class="how only-win">פותחים את <bdi dir="ltr">PowerShell</bdi>, מעתיקים ומריצים את הפקודה.</p>
         <div class="code only-mac">
           <button class="copy" type="button" data-copy="cmd-mac">העתק</button>
 <pre id="cmd-mac">curl -fsSL https://raw.githubusercontent.com/guyos2/fund-wise/main/docs/install.sh | bash</pre>
