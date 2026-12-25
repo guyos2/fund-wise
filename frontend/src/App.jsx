@@ -8,6 +8,7 @@ import {
 import { api } from './api';
 import { supabase, LOCAL_MODE } from './supabase';
 import Landing from './Landing';
+import UpdateNotice from './UpdateNotice';
 import {
   STATUS, computeKpiStats, filterWatchlist,
   TIMEFRAMES, TIMEFRAMES_STORAGE_KEY, parseTimeframes, toggleTimeframe, defaultSortKey, isDefaultTimeframes,
@@ -239,6 +240,7 @@ export default function App() {
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-lg font-bold text-slate-900 tracking-tight">גמלע Wise</h1>
+                {LOCAL_MODE && <UpdateNotice />}
               </div>
               <p className="text-xs text-slate-500 hidden sm:block">השוואת קרנות השתלמות, גמל, גמל להשקעה ופנסיה</p>
             </div>

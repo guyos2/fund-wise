@@ -58,6 +58,14 @@ _CHILD_RISK = [(re.compile(p), s) for p, s in [
 ]]
 
 
+_SP500 = re.compile(r"\bs(?:&|1;)p(?: ?500)?(?!\w)", re.IGNORECASE)
+
+
+def fix_sp500(text: str) -> str:
+    """כתיב אחיד לתצוגה. בפנסיה-נט ה-& מגיע משובש: "S1;P500", "s1;p"."""
+    return _SP500.sub("S&P 500", text or "")
+
+
 def _norm(name: str) -> str:
     return re.sub(r"\s+", " ", _QUOTES.sub("", (name or "").lower())).strip()
 

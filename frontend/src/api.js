@@ -13,6 +13,8 @@ const j = async (url, opts = {}) => {
 
 export const api = {
   meta: () => j('/api/meta'),
+  // התקנה מקומית: מה השתנה מאז הגרסה המותקנת (changes ריק = אין עדכון).
+  updateInfo: () => j('/api/update'),
   // מצב local: מנקה את זיכרון הנתונים בשרת ומושך מחדש מ-data.gov.il. מחזיר meta מעודכן.
   refresh: () => j('/api/refresh', { method: 'POST' }),
   watchlist: () => j('/api/watchlist'),

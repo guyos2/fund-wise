@@ -96,7 +96,7 @@ def to_quote(record: dict, dataset: str) -> FundQuote:
     """ממיר שורת CKAN גולמית ל-FundQuote, כולל מפתח קבוצת ההשוואה."""
     return FundQuote(
         fund_id=str(record.get("FUND_ID")),
-        fund_name=record.get("FUND_NAME") or "",
+        fund_name=tracks.fix_sp500(record.get("FUND_NAME")),
         managing_corp=record.get("MANAGING_CORPORATION") or "",
         report_period=str(record.get("REPORT_PERIOD")),
         classification=record.get("FUND_CLASSIFICATION") or "",
@@ -143,7 +143,7 @@ def build_catalog(dataset: str, period: Optional[str] = None) -> List[dict]:
         track = " · ".join(str(k) for k in tracks.peer_key(rec, dataset)[1:] if k) or "—"
         catalog.append({
             "fund_id": fid,
-            "fund_name": rec.get("FUND_NAME") or "",
+            "fund_name": tracks.fix_sp500(rec.get("FUND_NAME")),
             "managing_corp": rec.get("MANAGING_CORPORATION") or "",
             "classification": rec.get("FUND_CLASSIFICATION") or "",
             "track": track,

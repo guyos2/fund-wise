@@ -30,6 +30,8 @@ import fund_search
 import peer_ranking
 import prefs
 import returns
+import tracks
+import updates
 from storage import get_storage
 
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "")
@@ -191,7 +193,7 @@ def _product_type(classification: str, dataset: str) -> str:
 
 
 def _category_of(q) -> str:
-    return " · ".join(str(x) for x in q.peer_key if x) or q.classification
+    return tracks.fix_sp500(" · ".join(str(x) for x in q.peer_key if x) or q.classification)
 
 
 def _fee_str(v) -> str:
@@ -276,6 +278,14 @@ def health():
     return {"app": "gemelwise", "version": _app_version()}
 
 
+@app.get("/api/update")
+def update_info():
+    """האם יש גרסה חדשה להתקנה המקומית. בענן ובהרצה מהקוד אין מה לעדכן, ולכן לא בודקים."""
+    version = _app_version()
+    changes = updates.new_changes() if config.AUTH_MODE == "local" and version != "dev" else []
+    return {"version": version, "changes": changes}
+
+
 @app.get("/api/meta")
 def meta():
     out = {}
@@ -333,7 +343,7 @@ def build_watchlist(uid: str) -> list:
         if q is None:
             continue
         d = _fund_dict(q, p.dataset, owned, with_trailing=True)
-        d["nickname"] = p.nickname
+        d["nickname"] = tracks.fix_sp500(p.nickname)  # כינויים שנשמרו עם השם המשובש
         d["product_id"] = p.id
         d["joinDate"] = p.join_date  # YYYYMM או None
         d["returnSinceJoin"] = returns.return_since(_history(p.dataset, p.fund_id), p.join_date)

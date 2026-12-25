@@ -47,6 +47,7 @@ jobs:
           curl -fsS http://127.0.0.1:8765/api/health
           curl -fsS http://127.0.0.1:8765/ | grep -q '<div id="root">'
           curl -fsS http://127.0.0.1:8765/api/watchlist
+          curl -fsS http://127.0.0.1:8765/api/update
           .venv/bin/python start.py stop
 
       - name: Publish as the "latest" release
@@ -62,3 +63,5 @@ jobs:
             gh release create latest --title "GemelWise ${VER}" --notes "$NOTES" --latest
           fi
           gh release upload latest build/gemelwise.zip --clobber
+          # אחרי ה-zip: האפליקציות המותקנות משווות לקובץ הזה כדי לדעת שיש גרסה חדשה (updates.py)
+          gh release upload latest whats_new.json --clobber

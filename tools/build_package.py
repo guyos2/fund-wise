@@ -22,6 +22,7 @@ FILES = [
     "start.py", "requirements-local.txt",
     "config.py", "models.py", "cma_api.py", "datasource.py", "fund_search.py", "peer_ranking.py",
     "prefs.py", "returns.py", "tracks.py",
+    "updates.py", "whats_new.json",
     "backend/__init__.py", "backend/main.py",
     "storage/__init__.py", "storage/base.py", "storage/local_store.py",
 ]
