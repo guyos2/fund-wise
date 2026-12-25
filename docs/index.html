@@ -133,8 +133,13 @@
     .tab { border: 0; background: transparent; color: #cbd5e1; font: 700 14px "Heebo", sans-serif;
            padding: 8px 18px; border-radius: 9px; cursor: pointer; }
     .tab[aria-selected="true"] { background: var(--amber); color: var(--ink); }
-    .install:not([data-os="mac"]) .only-mac, .install:not([data-os="win"]) .only-win,
-    .install:not([data-os="cloud"]) .only-cloud, .install[data-os="cloud"] .only-local { display: none; }
+    .install[data-os="mac"] .only-win, .install[data-os="win"] .only-mac { display: none; }
+    /* שתי התצוגות (התקנה / חשבון) יושבות זו על זו, כדי שהגובה לא יקפוץ במעבר בין הטאבים */
+    .stack { display: grid; }
+    .stack > * { grid-area: 1 / 1; min-width: 0; }
+    div.only-cloud { display: grid; place-items: center; }
+    .install:not([data-view]) .only-cloud { display: none; }
+    .install[data-view="local"] .only-cloud, .install[data-view="cloud"] .only-local { visibility: hidden; }
     .btn-amber { background: var(--amber); color: var(--ink); }
     .btn-amber:hover { background: #fcd34d; }
 
@@ -237,16 +242,20 @@
 
     <section id="install">
       <div class="install" data-os="mac">
+        <div class="stack">
         <h2 class="only-local">התקנה בפקודה אחת</h2>
         <h2 class="only-cloud">חשבון אונליין, בלי להתקין כלום</h2>
+        </div>
         <div class="tabs" role="tablist" aria-label="איך להשתמש">
           <button class="tab" type="button" role="tab" data-tab="mac" aria-selected="true">Mac</button>
           <button class="tab" type="button" role="tab" data-tab="win" aria-selected="false">Windows</button>
           <button class="tab" type="button" role="tab" data-tab="cloud" aria-selected="false" hidden>בלי התקנה</button>
         </div>
+        <div class="stack">
         <div class="only-cloud">
           <span data-cloud><a class="btn btn-amber">פתיחת חשבון בחינם</a></span>
         </div>
+        <div class="only-local">
         <p class="how only-mac">פותחים את הטרמינל, מעתיקים ומריצים את הפקודה.</p>
         <p class="how only-win">פותחים את <bdi dir="ltr">PowerShell</bdi>, מעתיקים ומריצים את הפקודה.</p>
         <div class="code only-mac">
@@ -257,10 +266,12 @@
           <button class="copy" type="button" data-copy="cmd-win">העתק</button>
 <pre id="cmd-win">irm https://raw.githubusercontent.com/guyos2/fund-wise/main/docs/install.ps1 | iex</pre>
         </div>
-        <ul class="after only-local">
+        <ul class="after">
           <li>נדרש Python להתקנה. אם הוא לא מותקן במחשב, ההתקנה מורידה עותק פרטי באופן אוטומטי.</li>
           <li>מפתחים? הרצה מהקוד מוסברת ב-<a href="https://github.com/guyos2/fund-wise#readme">README</a>.</li>
         </ul>
+        </div>
+        </div>
       </div>
     </section>
   </main>
@@ -274,6 +285,7 @@
 
   <script>
     // הקישורים לחשבון אונליין. ב-GitHub Pages הם מוסתרים עד שממלאים כאן את כתובת גרסת הענן.
+    const install = document.querySelector('.install');
     const CLOUD_URL = '';
     const appUrl = IS_CLOUD ? '/app' : CLOUD_URL;
     if (appUrl) {
@@ -282,15 +294,16 @@
         el.hidden = false;
       });
       document.querySelector('[data-tab="cloud"]').hidden = false;
+      install.dataset.view = 'local';
     }
 
-    const install = document.querySelector('.install');
-    const setOs = (os) => {
-      install.dataset.os = os;
-      document.querySelectorAll('.tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === os)));
+    const setTab = (tab) => {
+      if (tab !== 'cloud') install.dataset.os = tab; // בטאב החשבון נשמרת המערכת האחרונה, ואיתה הגובה
+      if (appUrl) install.dataset.view = tab === 'cloud' ? 'cloud' : 'local';
+      document.querySelectorAll('.tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === tab)));
     };
-    document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => setOs(t.dataset.tab)));
-    if (/win/i.test(navigator.userAgentData?.platform || navigator.platform || navigator.userAgent)) setOs('win');
+    document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => setTab(t.dataset.tab)));
+    if (/win/i.test(navigator.userAgentData?.platform || navigator.platform || navigator.userAgent)) setTab('win');
 
     document.querySelectorAll('[data-copy]').forEach((btn) => {
       btn.addEventListener('click', async () => {
