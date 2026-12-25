@@ -22,7 +22,7 @@ class FundQuote:
     managing_corp: str
     report_period: str    # YYYYMM
     classification: str
-    peer_key: tuple       # ערכי peer_keys של ה-dataset -> מגדיר את קבוצת ההשוואה
+    peer_key: tuple       # (סיווג, התמחות ראשית, משנית) מ-tracks.py -> מגדיר את קבוצת ההשוואה
     yields: dict          # field -> float|None
     management_fee: Optional[float]
     sharpe: Optional[float]

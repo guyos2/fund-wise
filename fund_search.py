@@ -53,7 +53,7 @@ def is_main_company(corp: str, main_companies: Sequence[str]) -> bool:
 
 
 def track_rank(q: FundQuote) -> int:
-    """כמה המסלול מרכזי (נמוך = מרכזי). בגמל לפי תת-ההתמחות, בפנסיה המסלול מופיע רק בשם."""
+    """כמה המסלול מרכזי (נמוך = מרכזי), לפי ההתמחות המשנית (ובהיעדרה לפי השם)."""
     name = normalize(q.fund_name)
     if any(m in f"{name} {normalize(q.classification)}" for m in _NICHE_MARKERS):
         return _NICHE

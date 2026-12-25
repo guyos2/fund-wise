@@ -70,6 +70,7 @@ cd frontend && npm run test:watch      # frontend במצב watch
 |---------------|-------------|------|------|
 | חישובי תשואה (אינדקס, טריילינג, מאז-הצטרפות) | `test_returns.py` | 1 | compounding, מיון, חלון חסר, חודש ריק=0 |
 | חיפוש קופות להוספה | `test_fund_search.py` | 1 | סדר מילים, נרמול, חברות ומסלולים מרכזיים קודם, limit |
+| סיווג מסלולים | `test_tracks.py` | 1 | מסלולי פנסיה מהשם, איחוד רישומים כפולים בגמל, הפרדה בין מסלולים |
 | דירוג / peer group / דגל ביצועים | `test_peer_ranking.py` | 1 | בידוד לפי peer_key, מקום, אחוזון, צבעים |
 | ייבוא הר-הביטוח | `test_harbituach_import.py` | 1 | כותרת דינמית, סיווג, התאמת חברה, bulk |
 | מיפוי snapshot (CKAN↔עמודות) | `test_datasource.py` | 1 | FIELD_MAP שלם, round-trip, הזנה ל-to_quote |

@@ -10,6 +10,7 @@ from typing import List, Optional
 import requests
 
 import config
+import tracks
 from models import FundQuote
 
 _TIMEOUT = 30
@@ -93,14 +94,13 @@ def fetch_period_records(dataset: str, period: str) -> List[dict]:
 
 def to_quote(record: dict, dataset: str) -> FundQuote:
     """ממיר שורת CKAN גולמית ל-FundQuote, כולל מפתח קבוצת ההשוואה."""
-    peer_keys = config.DATASETS[dataset]["peer_keys"]
     return FundQuote(
         fund_id=str(record.get("FUND_ID")),
         fund_name=record.get("FUND_NAME") or "",
         managing_corp=record.get("MANAGING_CORPORATION") or "",
         report_period=str(record.get("REPORT_PERIOD")),
         classification=record.get("FUND_CLASSIFICATION") or "",
-        peer_key=tuple(record.get(k) for k in peer_keys),
+        peer_key=tracks.peer_key(record, dataset),
         yields={f: _to_float(record.get(f)) for f in config.YIELD_FIELDS},
         management_fee=_to_float(record.get("AVG_ANNUAL_MANAGEMENT_FEE")),
         sharpe=_to_float(record.get("SHARPE_RATIO")),
@@ -133,7 +133,6 @@ def build_catalog(dataset: str, period: Optional[str] = None) -> List[dict]:
     מחזיר רשומות פשוטות: fund_id, fund_name, managing_corp, classification, track.
     """
     period = period or latest_period(dataset)
-    peer_keys = config.DATASETS[dataset]["peer_keys"]
     catalog = []
     seen = set()
     for rec in fetch_period_records(dataset, period):
@@ -141,7 +140,7 @@ def build_catalog(dataset: str, period: Optional[str] = None) -> List[dict]:
         if fid in seen:
             continue
         seen.add(fid)
-        track = " · ".join(str(rec.get(k)) for k in peer_keys[1:] if rec.get(k)) or "—"
+        track = " · ".join(str(k) for k in tracks.peer_key(rec, dataset)[1:] if k) or "—"
         catalog.append({
             "fund_id": fid,
             "fund_name": rec.get("FUND_NAME") or "",

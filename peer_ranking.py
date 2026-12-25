@@ -1,7 +1,7 @@
 """דירוג מוצר מול קבוצת ההשוואה שלו.
 
 קבוצת השוואה = כל הקרנות באותו dataset עם אותו peer_key (אותו סוג מוצר +
-אותו מסלול בגמל / אותו סיווג בפנסיה) באותו חודש דיווח.
+אותו מסלול השקעה, ראו tracks.py) באותו חודש דיווח.
 """
 from statistics import median
 from typing import Dict, List, Optional
