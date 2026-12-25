@@ -55,6 +55,10 @@
     .btn-ghost:hover { border-color: #cbd5e1; }
     .note { font-size: 13px; color: var(--muted); margin-top: 14px; }
 
+    .alt { font-size: 17px; color: var(--ink-2); margin: 20px 0 0; }
+    .alt a { font-weight: 800; color: var(--ink); text-decoration-color: var(--amber); text-decoration-thickness: 3px; text-underline-offset: 5px; }
+    .alt a:hover { text-decoration-color: var(--ink); }
+
     /* demo card */
     .demo { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px;
             box-shadow: 0 24px 48px -24px rgba(15,23,42,.25); }
@@ -132,7 +136,10 @@
     .tab { border: 0; background: transparent; color: #cbd5e1; font: 700 14px "Heebo", sans-serif;
            padding: 8px 18px; border-radius: 9px; cursor: pointer; }
     .tab[aria-selected="true"] { background: var(--amber); color: var(--ink); }
-    .install[data-os="mac"] .only-win, .install[data-os="win"] .only-mac { display: none; }
+    .install:not([data-os="mac"]) .only-mac, .install:not([data-os="win"]) .only-win,
+    .install:not([data-os="cloud"]) .only-cloud, .install[data-os="cloud"] .only-local { display: none; }
+    .btn-amber { background: var(--amber); color: var(--ink); }
+    .btn-amber:hover { background: #fcd34d; }
 
     footer { padding: 32px 0 48px; font-size: 13px; color: var(--muted); }
     footer p { margin: 4px 0; }
@@ -171,7 +178,7 @@
           <a class="btn btn-primary" href="#install"><svg class="bi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3"/><path d="m7 10 5 5 5-5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg>התקנה חינם</a>
           <a class="btn btn-ghost" href="https://github.com/guyos2/fund-wise">קוד פתוח ב-GitHub</a>
         </div>
-        <p class="note" data-cloud hidden>לא מסתדרים עם ההתקנה? <a>פתחו חשבון אונליין</a>, בלי להתקין כלום.</p>
+        <p class="alt" data-cloud hidden>לא מסתדרים עם ההתקנה? <a>פתחו חשבון אונליין</a>, בלי להתקין כלום.</p>
         <p class="note">התקנה לוקאלית ופרטית · בלי חשבון · בלי פרטים אישיים</p>
       </div>
 
@@ -234,12 +241,27 @@
 
     <section id="install">
       <div class="install" data-os="mac">
-        <h2>התקנה בפקודה אחת</h2>
-        <div class="tabs" role="tablist" aria-label="מערכת הפעלה">
+        <h2 class="only-local">התקנה בפקודה אחת</h2>
+        <h2 class="only-cloud">חשבון אונליין, בלי להתקין כלום</h2>
+        <div class="tabs" role="tablist" aria-label="איך להשתמש">
           <button class="tab" type="button" role="tab" data-tab="mac" aria-selected="true">Mac</button>
           <button class="tab" type="button" role="tab" data-tab="win" aria-selected="false">Windows</button>
+          <button class="tab" type="button" role="tab" data-tab="cloud" aria-selected="false" hidden>בלי התקנה</button>
         </div>
-        <div class="steps">
+        <div class="only-cloud">
+          <div class="steps">
+            <div class="step"><b>1 · נכנסים לחשבון</b>
+              <p>בלי סיסמה ובלי תעודת זהות. בפעם הראשונה החשבון נפתח אוטומטית.</p></div>
+            <div class="step"><b>2 · זהו</b>
+              <p>מוסיפים את הקופות, ורואים אותן מכל מחשב או טלפון.</p></div>
+          </div>
+          <span data-cloud><a class="btn btn-amber">פתיחת חשבון חינם</a></span>
+          <ul class="after">
+            <li>נשמרים אצלנו כתובת המייל והקופות שהוספתם. אפשר למחוק הכול בכל רגע.</li>
+            <li>מעדיפים שהתיק יישמר רק אצלכם? בחרו Mac או Windows למעלה.</li>
+          </ul>
+        </div>
+        <div class="steps only-local">
           <div class="step"><b>1 · מדביקים את הפקודה לטרמינל</b>
             <p>ההתקנה לוקחת כדקה.</p></div>
           <div class="step"><b>2 · זהו</b>
@@ -254,7 +276,7 @@
           <button class="copy" type="button" data-copy="cmd-win">העתק</button>
 <pre id="cmd-win">irm https://raw.githubusercontent.com/guyos2/fund-wise/main/docs/install.ps1 | iex</pre>
         </div>
-        <ul class="after">
+        <ul class="after only-local">
           <li>נדרש Python להתקנה. אם הוא לא מותקן במחשב, ההתקנה מורידה עותק פרטי באופן אוטומטי.</li>
           <li>מפתחים? הרצה מהקוד מוסברת ב-<a href="https://github.com/guyos2/fund-wise#readme">README</a>.</li>
         </ul>
@@ -278,6 +300,7 @@
         (el.matches('a') ? el : el.querySelector('a')).href = appUrl;
         el.hidden = false;
       });
+      document.querySelector('[data-tab="cloud"]').hidden = false;
     }
 
     const install = document.querySelector('.install');
