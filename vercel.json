@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "cd frontend && npm install && npm run build",
+  "buildCommand": "bash tools/build_cloud.sh",
   "outputDirectory": "frontend/dist",
   "regions": ["fra1"],
   "functions": {
@@ -8,6 +8,7 @@
   },
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/index" },
-    { "source": "/privacy", "destination": "/index.html" }
+    { "source": "/app", "destination": "/app.html" },
+    { "source": "/privacy", "destination": "/app.html" }
   ]
 }

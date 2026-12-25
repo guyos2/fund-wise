@@ -5,6 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>גמלע Wise · לדעת איפה הכסף שלך עומד</title>
   <meta name="description" content="השוואה חודשית של קרן ההשתלמות, הגמל והפנסיה שלך מול כל הקופות באותו מסלול. התקנה לוקאלית ופרטית, חינם, בלי חשבון." />
+  <script>
+    // הקובץ הזה הוא עמוד הבית גם ב-GitHub Pages וגם בגרסת הענן (tools/build_cloud.sh).
+    // בענן: מי שכבר מחובר, או חוזר מהתחברות, עובר ישר לאפליקציה.
+    const IS_CLOUD = !/\.github\.io$/.test(location.hostname) && location.protocol !== 'file:';
+    if (IS_CLOUD && (/[?&]code=/.test(location.search)
+        || Object.keys(localStorage).some((k) => /^sb-.+-auth-token$/.test(k)))) {
+      location.replace('/app' + location.search + location.hash);
+    }
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800;900&display=swap" rel="stylesheet" />
@@ -28,6 +37,7 @@
     .logo i { width: 36px; height: 36px; border-radius: 10px; background: var(--ink); color: var(--amber);
               display: grid; place-items: center; font-style: normal; font-weight: 900; font-size: 18px; }
     .gh { font-size: 14px; font-weight: 600; color: var(--ink-2); text-decoration: none; }
+    nav { display: flex; gap: 20px; }
     .gh:hover { color: var(--ink); }
 
     /* hero */
@@ -145,7 +155,10 @@
   <header>
     <div class="wrap">
       <a class="logo" href="#"><i>ג</i>גמלע Wise</a>
-      <a class="gh" href="https://github.com/guyos2/fund-wise">GitHub ←</a>
+      <nav>
+        <a class="gh" data-cloud hidden>התחברות</a>
+        <a class="gh" href="https://github.com/guyos2/fund-wise">GitHub ←</a>
+      </nav>
     </div>
   </header>
 
@@ -158,7 +171,7 @@
           <a class="btn btn-primary" href="#install"><svg class="bi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3"/><path d="m7 10 5 5 5-5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg>התקנה חינם</a>
           <a class="btn btn-ghost" href="https://github.com/guyos2/fund-wise">קוד פתוח ב-GitHub</a>
         </div>
-        <p class="note" id="cloud" hidden>לא מסתדרים עם ההתקנה? <a>פתחו חשבון אונליין</a>, בלי להתקין כלום.</p>
+        <p class="note" data-cloud hidden>לא מסתדרים עם ההתקנה? <a>פתחו חשבון אונליין</a>, בלי להתקין כלום.</p>
         <p class="note">התקנה לוקאלית ופרטית · בלי חשבון · בלי פרטים אישיים</p>
       </div>
 
@@ -257,11 +270,14 @@
   </footer>
 
   <script>
-    // כתובת גרסת הענן. ריק = הקישור לחשבון אונליין מוסתר.
+    // הקישורים לחשבון אונליין. ב-GitHub Pages הם מוסתרים עד שממלאים כאן את כתובת גרסת הענן.
     const CLOUD_URL = '';
-    if (CLOUD_URL) {
-      document.querySelector('#cloud a').href = CLOUD_URL;
-      document.getElementById('cloud').hidden = false;
+    const appUrl = IS_CLOUD ? '/app' : CLOUD_URL;
+    if (appUrl) {
+      document.querySelectorAll('[data-cloud]').forEach((el) => {
+        (el.matches('a') ? el : el.querySelector('a')).href = appUrl;
+        el.hidden = false;
+      });
     }
 
     const install = document.querySelector('.install');

@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { api } from './api';
 import { supabase, LOCAL_MODE } from './supabase';
-import Landing from './Landing';
+import Login from './Login';
 import UpdateNotice from './UpdateNotice';
 import {
   STATUS, computeKpiStats, filterWatchlist,
@@ -239,7 +239,7 @@ export default function App() {
   if (session === undefined) {
     return <div className="min-h-screen bg-slate-100 flex items-center justify-center"><Loader2 className="w-7 h-7 animate-spin text-slate-400" /></div>;
   }
-  if (session === null) return <Landing />;
+  if (session === null) return <Login />;
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-800 font-sans relative overflow-x-hidden" dir="rtl">

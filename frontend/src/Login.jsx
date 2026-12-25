@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Loader2, Mail, ArrowRight } from 'lucide-react';
 import { supabase, EMAIL_LOGIN } from './supabase';
 
-export default function Login({ onBack }) {
+export default function Login() {
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
   const [stage, setStage] = useState('email'); // email | otp
@@ -14,7 +14,7 @@ export default function Login({ onBack }) {
     setErr(null);
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: `${window.location.origin}/` },
+      options: { redirectTo: `${window.location.origin}/app` },
     });
     if (error) setErr(error.message);
   };
@@ -24,7 +24,7 @@ export default function Login({ onBack }) {
     setBusy(true); setErr(null); setMsg(null);
     const { error } = await supabase.auth.signInWithOtp({
       email: email.trim(),
-      options: { shouldCreateUser: true, emailRedirectTo: `${window.location.origin}/` },
+      options: { shouldCreateUser: true, emailRedirectTo: `${window.location.origin}/app` },
     });
     setBusy(false);
     if (error) setErr(error.message);
@@ -98,10 +98,7 @@ export default function Login({ onBack }) {
           בהתחברות נשמרים אצלנו כתובת המייל והקופות שתוסיפו.{' '}
           <a href="/privacy" className="underline hover:text-slate-700">מדיניות פרטיות</a>
         </p>
-        {onBack && (
-          <button type="button" onClick={onBack}
-            className="w-full text-xs text-slate-500 hover:text-slate-700 cursor-pointer mt-4">→ חזרה לעמוד הבית</button>
-        )}
+        <a href="/" className="block text-center text-xs text-slate-500 hover:text-slate-700 mt-4">→ חזרה לעמוד הבית</a>
       </div>
     </div>
   );
