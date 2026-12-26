@@ -51,13 +51,10 @@
     .btn .bi { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
     .btn-primary { background: var(--ink); color: var(--amber); box-shadow: 0 8px 20px -8px rgba(15,23,42,.5); }
     .btn-primary:hover { background: #1e293b; }
-    .btn-ghost { background: var(--card); color: var(--ink); border: 1px solid var(--line); }
-    .btn-ghost:hover { border-color: #cbd5e1; }
     .note { font-size: 13px; color: var(--muted); margin-top: 14px; }
+    .note a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+    [hidden] { display: none !important; }
 
-    .alt { font-size: 17px; color: var(--ink-2); margin: 20px 0 0; }
-    .alt a { font-weight: 800; color: var(--ink); text-decoration-color: var(--amber); text-decoration-thickness: 3px; text-underline-offset: 5px; }
-    .alt a:hover { text-decoration-color: var(--ink); }
 
     /* demo card */
     .demo { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px;
@@ -165,7 +162,6 @@
       <a class="logo" href="#"><i>ג</i>גמלע Wise</a>
       <nav>
         <a class="gh" data-cloud hidden>התחברות</a>
-        <a class="gh" href="https://github.com/guyos2/fund-wise">GitHub ←</a>
       </nav>
     </div>
   </header>
@@ -177,10 +173,9 @@
         <p class="lead">גמלע Wise מרכז את כל החסכונות שלך, מכל החברות, במסך אחד, ומשווה כל אחד מהם מול הקופות באותו מסלול.</p>
         <div class="ctas">
           <a class="btn btn-primary" href="#install"><svg class="bi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3"/><path d="m7 10 5 5 5-5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg>התקנה חינם</a>
-          <a class="btn btn-ghost" href="https://github.com/guyos2/fund-wise">קוד פתוח ב-GitHub</a>
+          <a class="btn btn-amber" data-cloud hidden>פתיחת חשבון בחינם</a>
         </div>
-        <p class="note">התקנה לוקאלית ופרטית · בלי חשבון · בלי פרטים אישיים</p>
-        <p class="alt" data-cloud hidden>לא מסתדרים עם ההתקנה? <a>פתחו חשבון</a></p>
+        <p class="note">ההתקנה פרטית, על המחשב שלך ובלי חשבון · <a href="https://github.com/guyos2/fund-wise">קוד פתוח</a></p>
       </div>
 
       <div class="demo" aria-label="דוגמה לדשבורד">
