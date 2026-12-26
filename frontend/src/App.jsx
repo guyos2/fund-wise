@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
-  ArrowUpDown, ArrowUp, ArrowDown, Minus, X, Search, Info, Plus, CheckCircle2,
-  Calendar, ChevronDown, Layers, Loader2, Trophy, LogOut,
+  ArrowUpDown, X, Search, TrendingUp, Info, Plus, CheckCircle2,
+  AlertCircle, Calendar, ChevronDown, Layers, Loader2, Trophy, LogOut,
   MoreVertical, Pencil, Trash2, RefreshCw, SlidersHorizontal,
   BarChart3, ScanSearch,
 } from 'lucide-react';
@@ -976,11 +976,11 @@ function EmptyWelcome({ onAdd }) {
   );
 }
 
-// מעל הממוצע, סביבו או מתחתיו. הגוונים זהים לתגיות בעמוד הבית (docs/index.html).
+// מעל הממוצע, סביבו או מתחתיו. גוונים מאופקים בכוונה, בלי רקע.
 const KPI_ICONS = {
-  top: [ArrowUp, 'text-emerald-700'],
-  avg: [Minus, 'text-amber-700'],
-  lag: [ArrowDown, 'text-rose-700'],
+  top: [TrendingUp, 'text-[#5f8f7b]'],
+  avg: [CheckCircle2, 'text-[#b08d57]'],
+  lag: [AlertCircle, 'text-[#b3706f]'],
 };
 
 function KpiCard({ status, value, title, sub, note, active, onClick }) {
