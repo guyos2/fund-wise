@@ -391,16 +391,12 @@ export default function App() {
                       </td>
                       {activeTimeframes.map((tf) => (
                         <td key={tf.key} className={`py-4 px-3 text-center font-mono text-xs ${tf.key === 'ytd' ? 'font-bold text-emerald-700' : ''}`}>
-                          {pct(fund.returns[tf.key], tf.key === 'ytd')}
+                          <span dir="ltr">{pct(fund.returns[tf.key], tf.key === 'ytd')}</span>
                         </td>
                       ))}
                       <td className="py-4 px-3 text-center" onClick={(e) => e.stopPropagation()}>
-                        <input type="month" value={ymToInput(fund.joinDate)} max={thisMonth()}
-                          onChange={(e) => setJoin(fund, e.target.value)}
-                          className="text-[10px] border border-slate-200 rounded px-1 py-0.5 w-[96px] text-slate-600 cursor-pointer" />
-                        <div className={`font-mono text-xs font-bold mt-1 ${fund.returnSinceJoin == null ? 'text-slate-300' : fund.returnSinceJoin >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
-                          {fund.returnSinceJoin == null ? '—' : pct(fund.returnSinceJoin, true)}
-                        </div>
+                        <JoinMonth fund={fund} onSetJoin={(v) => setJoin(fund, v)} empty="הוספת חודש" />
+                        {fund.joinDate && <div className="mt-1"><JoinReturn value={fund.returnSinceJoin} /></div>}
                       </td>
                       <td className="py-4 px-4 text-center" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-center gap-1.5">
@@ -817,23 +813,31 @@ function TimeframePicker({ selected, onToggle }) {
 }
 
 // ---------- Mobile: portfolio fund card ----------
-// שורת "מאז הצטרפות" בכרטיס. בורר החודש של הדפדפן שקוף ומונח מעל הטקסט: כך התאריך
-// מוצג בעברית ובעיצוב שלנו, והלחיצה עדיין פותחת את הבורר הרגיל של הטלפון.
-function JoinRow({ fund, onSetJoin }) {
-  const v = fund.returnSinceJoin;
+// חודש ההצטרפות, במובייל ובדסקטופ. בורר החודש של הדפדפן שקוף ומונח מעל הטקסט: כך התאריך
+// מוצג בעברית ובעיצוב שלנו, והלחיצה עדיין פותחת את הבורר הרגיל.
+function JoinMonth({ fund, onSetJoin, prefix, empty }) {
   const openPicker = (e) => { try { e.currentTarget.showPicker?.(); } catch { /* הבורר נפתח גם לבד */ } };
   return (
+    <span className="relative inline-flex items-center gap-1 text-xs text-slate-500 whitespace-nowrap rounded focus-within:ring-2 focus-within:ring-slate-300">
+      {fund.joinDate ? <>{prefix}<span className="font-semibold text-slate-800">{ymLabel(fund.joinDate)}</span></> : empty}
+      <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+      <input type="month" aria-label="חודש הצטרפות" value={ymToInput(fund.joinDate)} max={thisMonth()}
+        onClick={openPicker} onChange={(e) => onSetJoin(e.target.value)}
+        className="absolute -inset-y-2.5 inset-x-0 w-full opacity-0 cursor-pointer" />
+    </span>
+  );
+}
+
+function JoinReturn({ value: v }) {
+  return <span dir="ltr" className={`font-mono text-xs font-bold ${v == null ? 'text-slate-300' : v >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>{pct(v, true)}</span>;
+}
+
+// שורת "מאז הצטרפות" בכרטיס.
+function JoinRow({ fund, onSetJoin }) {
+  return (
     <div className="mt-2 bg-slate-50 rounded-lg px-3 py-2.5 flex items-center justify-between gap-3 text-xs" onClick={(e) => e.stopPropagation()}>
-      <span className="relative inline-flex items-center gap-1 text-slate-500">
-        {fund.joinDate ? <>מאז הצטרפות <span className="font-semibold text-slate-800">{ymLabel(fund.joinDate)}</span></> : 'הוספת חודש הצטרפות'}
-        <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-        <input type="month" aria-label="חודש הצטרפות" value={ymToInput(fund.joinDate)} max={thisMonth()}
-          onClick={openPicker} onChange={(e) => onSetJoin(e.target.value)}
-          className="absolute -inset-y-2.5 inset-x-0 w-full opacity-0 cursor-pointer" />
-      </span>
-      {fund.joinDate && (
-        <span dir="ltr" className={`font-mono font-bold ${v == null ? 'text-slate-300' : v >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>{pct(v, true)}</span>
-      )}
+      <JoinMonth fund={fund} onSetJoin={onSetJoin} prefix="מאז הצטרפות " empty="הוספת חודש הצטרפות" />
+      {fund.joinDate && <JoinReturn value={fund.returnSinceJoin} />}
     </div>
   );
 }
