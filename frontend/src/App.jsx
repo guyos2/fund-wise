@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
-  ArrowUpDown, X, Search, TrendingUp, Info, Plus, CheckCircle2,
-  AlertCircle, Calendar, ChevronDown, Layers, Loader2, Trophy, LogOut,
+  ArrowUpDown, X, Search, Info, Plus, CheckCircle2,
+  Calendar, ChevronDown, Layers, Loader2, Trophy, LogOut,
   MoreVertical, Pencil, Trash2, RefreshCw, SlidersHorizontal,
   BarChart3, ScanSearch,
 } from 'lucide-react';
@@ -299,14 +299,14 @@ export default function App() {
         {/* KPI CARDS — מוסתרים כשהתיק ריק (שלושה אפסים לא אומרים כלום) */}
         {(loadingWatch || watchlist.length > 0) && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <KpiCard tone="emerald" value={kpiStats.topCount} title="ביצועים עודפים (Top Alpha)"
-            sub="מוצרים מובילים קטגוריה" note="מעל 1.0%+ מעל ממוצע הקטגוריה (שנה)" Icon={TrendingUp}
+          <KpiCard status="top" value={kpiStats.topCount} title="ביצועים עודפים (Top Alpha)"
+            sub="מוצרים מובילים קטגוריה" note="מעל 1.0%+ מעל ממוצע הקטגוריה (שנה)"
             active={statusFilter === 'top'} onClick={() => setStatusFilter((s) => (s === 'top' ? null : 'top'))} />
-          <KpiCard tone="amber" value={kpiStats.avgCount} title="בתוך ממוצע הקטגוריה"
-            sub="מוצרים במעקב צמוד" note="בטווח של ±1.0% מהבנצ'מרק" Icon={CheckCircle2}
+          <KpiCard status="avg" value={kpiStats.avgCount} title="בתוך ממוצע הקטגוריה"
+            sub="מוצרים במעקב צמוד" note="בטווח של ±1.0% מהבנצ'מרק"
             active={statusFilter === 'avg'} onClick={() => setStatusFilter((s) => (s === 'avg' ? null : 'avg'))} />
-          <KpiCard tone="rose" value={kpiStats.lagCount} title="פיגור מול הממוצע"
-            sub="נדרשת בדיקת אלטרנטיבות" note="פיגור של מעל 1.0%- מהממוצע" Icon={AlertCircle}
+          <KpiCard status="lag" value={kpiStats.lagCount} title="פיגור מול הממוצע"
+            sub="נדרשת בדיקת אלטרנטיבות" note="פיגור של מעל 1.0%- מהממוצע"
             active={statusFilter === 'lag'} onClick={() => setStatusFilter((s) => (s === 'lag' ? null : 'lag'))} />
         </div>
         )}
@@ -976,27 +976,34 @@ function EmptyWelcome({ onAdd }) {
   );
 }
 
-function KpiCard({ tone, value, title, sub, note, Icon, active, onClick }) {
-  const map = {
-    emerald: ['text-emerald-700', 'text-emerald-600', 'bg-emerald-50 text-emerald-600', 'ring-emerald-400'],
-    amber: ['text-amber-600', 'text-amber-600', 'bg-amber-50 text-amber-600', 'ring-amber-400'],
-    rose: ['text-rose-600', 'text-rose-600', 'bg-rose-50 text-rose-600', 'ring-rose-400'],
-  }[tone];
+// מיקום מול הממוצע: הקו הוא ממוצע הקטגוריה, והנקודה מעליו, עליו או מתחתיו.
+// הגוונים זהים לתגיות בעמוד הבית (docs/index.html).
+const KPI_TONES = {
+  top: { dot: 'fill-emerald-700', y: 8 },
+  avg: { dot: 'fill-amber-700', y: 20 },
+  lag: { dot: 'fill-rose-700', y: 32 },
+};
+
+function KpiCard({ status, value, title, sub, note, active, onClick }) {
+  const { dot, y } = KPI_TONES[status];
   return (
     <button type="button" onClick={onClick} aria-pressed={active}
-      className={`text-right w-full bg-white p-4 rounded-xl border shadow-sm flex items-center justify-between transition cursor-pointer hover:border-slate-300 ${active ? `ring-2 ${map[3]} border-transparent` : 'border-slate-200'}`}>
+      className={`text-right w-full bg-white p-4 rounded-xl border shadow-sm flex items-center justify-between transition cursor-pointer ${active ? 'border-slate-900 ring-1 ring-slate-900' : 'border-slate-200 hover:border-slate-300'}`}>
       <div>
         <span className="text-xs font-medium text-slate-500 block">{title}</span>
         <div className="flex items-baseline gap-2 mt-1">
-          <span className={`text-2xl font-bold ${map[0]}`}>{value}</span>
-          <span className={`text-xs font-medium ${map[1]}`}>{sub}</span>
+          <span className="text-2xl font-bold text-slate-900">{value}</span>
+          <span className="text-xs font-medium text-slate-600">{sub}</span>
         </div>
         <p className="text-[11px] text-slate-400 mt-1">{note}</p>
-        <p className={`text-[10px] font-semibold mt-1 ${active ? map[1] : 'text-slate-400'}`}>
+        <p className={`text-[10px] font-semibold mt-1 ${active ? 'text-slate-900' : 'text-slate-400'}`}>
           {active ? '✓ מסונן — לחצו לביטול' : 'לחצו לסינון הרשימה'}
         </p>
       </div>
-      <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${map[2]}`}><Icon className="w-5 h-5" /></div>
+      <svg viewBox="0 0 40 40" className="w-10 h-10 flex-shrink-0" aria-hidden="true">
+        <line x1="4" y1="20" x2="36" y2="20" className="stroke-slate-300" strokeWidth="1.5" strokeLinecap="round" />
+        <circle cx="20" cy={y} r="4.5" className={dot} />
+      </svg>
     </button>
   );
 }
