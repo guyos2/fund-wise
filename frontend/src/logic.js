@@ -84,3 +84,12 @@ export function defaultSortKey(joinDate, selected) {
   if (joinDate) return 'sinceJoin';
   return ['y1', 'ytd'].find((k) => selected.includes(k)) || selected[0];
 }
+
+// האם שם החברה המנהלת כבר מופיע בשם הקופה ("כלל פנסיה וגמל" בתוך "כלל גמל לעתיד"),
+// ואז אין צורך להציג אותו שוב. משווים מילה שלמה, כדי ש"כלל" לא יזוהה בתוך "כללי".
+const words = (s) => (s || '').replace(/["'״׳.,()\-–—]/g, ' ').split(/\s+/).filter(Boolean)
+  .map((w) => w.replace(/^ה(?=.{4,})/, ''));
+export function nameHasCompany(name, company) {
+  const brand = words(company)[0];
+  return !!brand && words(name).includes(brand);
+}

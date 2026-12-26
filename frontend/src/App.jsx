@@ -11,7 +11,7 @@ import { supabase, loginFromUrl, LOCAL_MODE } from './supabase';
 import Login from './Login';
 import UpdateNotice from './UpdateNotice';
 import {
-  STATUS, computeKpiStats, filterWatchlist,
+  STATUS, computeKpiStats, filterWatchlist, nameHasCompany,
   TIMEFRAMES, TIMEFRAMES_STORAGE_KEY, parseTimeframes, toggleTimeframe, defaultSortKey, isDefaultTimeframes,
 } from './logic';
 
@@ -451,7 +451,7 @@ export default function App() {
       {isPanelOpen && <div onClick={() => setIsPanelOpen(false)} className="hidden md:block fixed inset-0 bg-slate-900/30 backdrop-blur-sm z-40" />}
       <aside
         style={{ left: 0, top: 0, bottom: 0, transform: isPanelOpen ? 'translateX(0)' : 'translateX(-100%)' }}
-        className="hidden md:flex fixed w-full lg:w-[65%] bg-white border-l border-slate-200 shadow-2xl z-50 flex-col transition-transform duration-300 ease-in-out">
+        className="hidden md:flex fixed w-full lg:w-[88%] max-w-[1280px] bg-white border-l border-slate-200 shadow-2xl z-50 flex-col transition-transform duration-300 ease-in-out">
         {panelLoading || !focusedFund ? (
           <div className="flex-1 flex items-center justify-center text-slate-400">
             {isPanelOpen && <Loader2 className="w-7 h-7 animate-spin" />}
@@ -465,7 +465,7 @@ export default function App() {
                   <span className="text-xs font-medium text-slate-500">קטגוריה: <strong>{focusedFund.category}</strong> ({categoryPeers.length} קופות בקבוצה)</span>
                 </div>
                 <h2 className="text-xl font-extrabold text-slate-900 mt-1">{focusedFund.name}</h2>
-                <p className="text-xs text-slate-500">חברה מנהלת: {focusedFund.company} • קוד אוצר: {focusedFund.code}</p>
+                <p className="text-xs text-slate-500">{!nameHasCompany(focusedFund.name, focusedFund.company) && <>חברה מנהלת: {focusedFund.company} • </>}קוד אוצר: {focusedFund.code}</p>
               </div>
               <button onClick={() => setIsPanelOpen(false)} className="flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-slate-900 bg-white border border-slate-200 px-3 py-1.5 rounded-lg shadow-sm transition cursor-pointer">✕ סגור</button>
             </div>
@@ -515,7 +515,7 @@ export default function App() {
                               <div>
                                 <span className="font-bold text-slate-900">{fund.name.replace('S&P 500', 'S&P\u00a0500')}</span>
                                 {isUserFund && <span className="mr-2 inline-block whitespace-nowrap text-[10px] bg-blue-600 text-white font-bold px-1.5 py-0.5 rounded">הקופה שלי</span>}
-                                <span className="block text-xs font-normal text-slate-500">{fund.company}</span>
+                                {!nameHasCompany(fund.name, fund.company) && <span className="block text-xs font-normal text-slate-500">{fund.company}</span>}
                               </div>
                             </div>
                           </td>
@@ -937,11 +937,11 @@ function PeerCard({ fund, rank, isTop, sortKey, avg }) {
       <div className="flex items-center gap-2.5 min-w-0">
         <div className="w-7 flex-shrink-0 text-center">{isTop ? <span className="text-lg">🥇</span> : <span className="text-sm font-bold text-slate-400">{rank}</span>}</div>
         <div className="min-w-0">
-          <div className="font-bold text-slate-900 text-sm truncate flex items-center gap-1.5">
-            <span className="truncate">{fund.name}</span>
+          <div className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
+            <span className="line-clamp-2">{fund.name.replace('S&P 500', 'S&P\u00a0500')}</span>
             {mine && <span className="text-[9px] bg-blue-600 text-white font-bold px-1.5 py-0.5 rounded flex-shrink-0">שלי</span>}
           </div>
-          <div className="text-[11px] text-slate-400 truncate">{fund.company}</div>
+          {!nameHasCompany(fund.name, fund.company) && <div className="text-[11px] text-slate-400 truncate">{fund.company}</div>}
         </div>
       </div>
       <div className="text-left flex-shrink-0">
