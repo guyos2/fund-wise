@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
-  ArrowUpDown, X, Search, Info, Plus, CheckCircle2,
+  ArrowUpDown, ArrowUp, ArrowDown, Minus, X, Search, Info, Plus, CheckCircle2,
   Calendar, ChevronDown, Layers, Loader2, Trophy, LogOut,
   MoreVertical, Pencil, Trash2, RefreshCw, SlidersHorizontal,
   BarChart3, ScanSearch,
@@ -976,16 +976,15 @@ function EmptyWelcome({ onAdd }) {
   );
 }
 
-// מיקום מול הממוצע: הקו הוא ממוצע הקטגוריה, והנקודה מעליו, עליו או מתחתיו.
-// הגוונים זהים לתגיות בעמוד הבית (docs/index.html).
-const KPI_TONES = {
-  top: { dot: 'fill-emerald-700', y: 8 },
-  avg: { dot: 'fill-amber-700', y: 20 },
-  lag: { dot: 'fill-rose-700', y: 32 },
+// מעל הממוצע, סביבו או מתחתיו. הגוונים זהים לתגיות בעמוד הבית (docs/index.html).
+const KPI_ICONS = {
+  top: [ArrowUp, 'text-emerald-700'],
+  avg: [Minus, 'text-amber-700'],
+  lag: [ArrowDown, 'text-rose-700'],
 };
 
 function KpiCard({ status, value, title, sub, note, active, onClick }) {
-  const { dot, y } = KPI_TONES[status];
+  const [Icon, color] = KPI_ICONS[status];
   return (
     <button type="button" onClick={onClick} aria-pressed={active}
       className={`text-right w-full bg-white p-4 rounded-xl border shadow-sm flex items-center justify-between transition cursor-pointer ${active ? 'border-slate-900 ring-1 ring-slate-900' : 'border-slate-200 hover:border-slate-300'}`}>
@@ -1000,10 +999,7 @@ function KpiCard({ status, value, title, sub, note, active, onClick }) {
           {active ? '✓ מסונן — לחצו לביטול' : 'לחצו לסינון הרשימה'}
         </p>
       </div>
-      <svg viewBox="0 0 40 40" className="w-10 h-10 flex-shrink-0" aria-hidden="true">
-        <line x1="4" y1="20" x2="36" y2="20" className="stroke-slate-300" strokeWidth="1.5" strokeLinecap="round" />
-        <circle cx="20" cy={y} r="4.5" className={dot} />
-      </svg>
+      <Icon className={`w-6 h-6 flex-shrink-0 ${color}`} strokeWidth={1.75} aria-hidden="true" />
     </button>
   );
 }
