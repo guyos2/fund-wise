@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowUpDown, X, Search, TrendingUp, Info, Plus, CheckCircle2,
   Calendar, ChevronDown, Layers, Loader2, Trophy, LogOut,
@@ -129,6 +130,7 @@ export default function App() {
   const panelJoinDate = panelData?.joinDate;
 
   // כשיש מועד הצטרפות — מוסיפים עמודת "מאז הצטרפות" בראש רשימת התקופות להשוואה.
+  const toggleTf = (k) => setVisibleTf((s) => toggleTimeframe(s, k));
   const activeTimeframes = useMemo(() => TIMEFRAMES.filter((t) => visibleTf.includes(t.key)), [visibleTf]);
   const compareTimeframes = useMemo(
     () => (panelJoinDate ? [{ key: 'sinceJoin', label: 'מאז הצטרפות' }, ...activeTimeframes] : activeTimeframes),
@@ -332,7 +334,7 @@ export default function App() {
             </div>
             {watchlist.length > 0 && (
             <div className="flex items-center gap-2 w-full sm:w-auto">
-              <TimeframePicker selected={visibleTf} onToggle={(k) => setVisibleTf((s) => toggleTimeframe(s, k))} />
+              <TimeframePicker selected={visibleTf} onToggle={toggleTf} />
               <div className="relative w-full sm:w-64">
                 <Search className="absolute right-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
                 <input type="text" placeholder="סינון לפי שם / קוד / סוג..." value={watchlistSearch}
@@ -441,7 +443,7 @@ export default function App() {
         <MobileCompareSheet
           focusedFund={focusedFund} peers={sortedPeers} loading={panelLoading} timeframes={compareTimeframes}
           sortKey={panelSortKey} setSortKey={(k) => { setPanelSortKey(k); setPanelSortDirection('desc'); }}
-          averages={categoryAverages} topId={topPerformerId} peerCount={categoryPeers.length}
+          averages={categoryAverages} picker={<TimeframePicker selected={visibleTf} onToggle={toggleTf} />} topId={topPerformerId} peerCount={categoryPeers.length}
           onClose={() => setIsPanelOpen(false)} />
       )}
 
@@ -471,20 +473,22 @@ export default function App() {
             <div className="px-6 py-2.5 bg-blue-50/80 border-b border-blue-100 text-xs text-blue-900 flex items-center justify-between gap-2 flex-wrap">
               {panelJoinDate && (
                 <div className="flex items-center gap-2"><Info className="w-4 h-4 text-blue-600 flex-shrink-0" />
-                  <span>{`עמודת "מאז הצטרפות" מציגה את תשואת כל קופה מאז ${panelJoinDate.slice(4, 6)}/${panelJoinDate.slice(0, 4)} — התקופה שבה אתה מחזיק.`}</span></div>
+                  <span>{`עמודת "מאז הצטרפות" מציגה את תשואת כל קופה מאז ההצטרפות שלך ב- ${panelJoinDate.slice(4, 6)}/${panelJoinDate.slice(0, 4)}`}</span></div>
               )}
-              <span className="ms-auto text-[11px] font-semibold text-blue-800 bg-white px-2.5 py-0.5 rounded border border-blue-200">
+              <div className="ms-auto flex items-center gap-2">
+              <TimeframePicker selected={visibleTf} onToggle={toggleTf} />
+              <span className="text-[11px] font-semibold text-blue-800 bg-white px-2.5 py-0.5 rounded border border-blue-200">
                 מיון לפי: {compareTimeframes.find((t) => t.key === panelSortKey)?.label} ({panelSortDirection === 'desc' ? 'יורד ▼' : 'עולה ▲'})
               </span>
+              </div>
             </div>
 
             <div className="flex-1 overflow-y-auto p-6">
-              <div className="border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+              <div className="border border-slate-200 rounded-xl overflow-x-auto shadow-sm">
                 <table className="w-full text-right text-sm border-collapse">
                   <thead>
                     <tr className="bg-slate-100 border-b border-slate-200 text-xs text-slate-600 font-bold">
-                      <th className="py-3.5 px-4">שם הקופה / קרן</th>
-                      <th className="py-3.5 px-3">חברה</th>
+                      <th className="py-3.5 px-4 min-w-[270px]">שם הקופה / קרן</th>
                       {compareTimeframes.map((tf) => {
                         const isSorted = panelSortKey === tf.key;
                         return (
@@ -509,28 +513,27 @@ export default function App() {
                             <div className="flex items-center gap-2">
                               {isTop && <span title="מובילת קטגוריה לתקופה זו">🥇</span>}
                               <div>
-                                <span className="font-bold text-slate-900">{fund.name}</span>
-                                {isUserFund && <span className="mr-2 text-[10px] bg-blue-600 text-white font-bold px-1.5 py-0.5 rounded">הקופה שלי</span>}
+                                <span className="font-bold text-slate-900">{fund.name.replace('S&P 500', 'S&P\u00a0500')}</span>
+                                {isUserFund && <span className="mr-2 inline-block whitespace-nowrap text-[10px] bg-blue-600 text-white font-bold px-1.5 py-0.5 rounded">הקופה שלי</span>}
+                                <span className="block text-xs font-normal text-slate-500">{fund.company}</span>
                               </div>
                             </div>
                           </td>
-                          <td className="py-3.5 px-3 text-xs text-slate-500">{fund.company}</td>
                           {compareTimeframes.map((tf) => (
                             <td key={tf.key} className={`py-3.5 px-3 text-center font-mono text-xs ${panelSortKey === tf.key ? 'bg-amber-50/50 font-bold text-slate-900' : ''}`}>
-                              {pct(fund.returns[tf.key])}
+                              <span dir="ltr">{pct(fund.returns[tf.key])}</span>
                             </td>
                           ))}
                         </tr>
                       );
                     })}
                     <tr className="bg-amber-50 border-t-2 border-amber-300 font-bold text-amber-950">
-                      <td className="py-4 px-4 flex items-center gap-2">
+                      <td className="py-4 px-4"><div className="flex items-center gap-2">
                         <span className="w-5 h-5 rounded-full bg-amber-200 text-amber-900 text-xs flex items-center justify-center font-bold">Ø</span>
-                        <span>תשואה ממוצעת לקבוצה (Benchmark)</span>
-                      </td>
-                      <td className="py-4 px-3 text-xs text-amber-800">ממוצע {categoryPeers.length} קופות</td>
+                        <span>ממוצע {categoryPeers.length} קופות בקבוצה</span>
+                      </div></td>
                       {compareTimeframes.map((tf) => (
-                        <td key={tf.key} className="py-4 px-3 text-center font-mono text-xs font-black text-amber-900">{pct(categoryAverages[tf.key])}</td>
+                        <td key={tf.key} className="py-4 px-3 text-center font-mono text-xs font-black text-amber-900"><span dir="ltr">{pct(categoryAverages[tf.key])}</span></td>
                       ))}
                     </tr>
                   </tbody>
@@ -787,7 +790,7 @@ function TimeframePicker({ selected, onToggle }) {
         <span>טווחים</span>
         {!isDefaultTimeframes(selected) && <span className="text-[10px] font-bold bg-slate-900 text-amber-400 rounded-full px-1.5">{selected.length}</span>}
       </button>
-      {pos && (
+      {pos && createPortal(
         <>
           <div className="fixed inset-0 z-[55]" onClick={() => setPos(null)} />
           <div className="fixed z-[56] w-48 bg-white border border-slate-200 rounded-xl shadow-lg py-2"
@@ -806,7 +809,8 @@ function TimeframePicker({ selected, onToggle }) {
               );
             })}
           </div>
-        </>
+        </>,
+        document.body,
       )}
     </div>
   );
@@ -877,7 +881,7 @@ function FundCard({ fund, timeframes, onCompare, onDeep, onSetJoin, onRename, on
 }
 
 // ---------- Mobile: category comparison full-screen sheet ----------
-function MobileCompareSheet({ focusedFund, peers, loading, timeframes, sortKey, setSortKey, averages, topId, peerCount, onClose }) {
+function MobileCompareSheet({ focusedFund, peers, loading, timeframes, sortKey, setSortKey, averages, topId, peerCount, picker, onClose }) {
   const tfs = timeframes || TIMEFRAMES;
   const tf = tfs.find((t) => t.key === sortKey);
   return (
@@ -894,13 +898,16 @@ function MobileCompareSheet({ focusedFund, peers, loading, timeframes, sortKey, 
         <button onClick={onClose} className="flex-shrink-0 text-slate-500 bg-slate-100 border border-slate-200 w-9 h-9 rounded-lg flex items-center justify-center active:bg-slate-200 cursor-pointer"><X className="w-5 h-5" /></button>
       </div>
 
-      <div className="bg-white border-b border-slate-200 px-3 py-2 flex gap-1.5 overflow-x-auto flex-shrink-0">
+      <div className="bg-white border-b border-slate-200 ps-3 py-2 flex items-center gap-2 flex-shrink-0">
+        {picker}
+        <div className="flex gap-1.5 overflow-x-auto min-w-0 pe-3">
         {tfs.map((t) => (
           <button key={t.key} onClick={() => setSortKey(t.key)}
             className={`whitespace-nowrap text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-1 flex-shrink-0 cursor-pointer ${sortKey === t.key ? 'bg-slate-900 text-amber-400' : 'bg-slate-100 text-slate-600'}`}>
             {sortKey === t.key && <span>✓</span>}{t.label}
           </button>
         ))}
+        </div>
       </div>
 
       {loading || !focusedFund ? (
