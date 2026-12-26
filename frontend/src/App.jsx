@@ -344,7 +344,7 @@ export default function App() {
           ) : (
             <>
             {/* MOBILE: cards */}
-            <div className="md:hidden divide-y divide-slate-200">
+            <div className="md:hidden bg-slate-100 pt-2 space-y-2">
               {filteredWatch.map((fund) => (
                 <FundCard key={fund.id} fund={fund} timeframes={activeTimeframes}
                   onCompare={() => openComparisonPanel(fund)} onDeep={() => openDeepDive(fund)}
@@ -813,7 +813,7 @@ function TimeframePicker({ selected, onToggle }) {
 // ---------- Mobile: portfolio fund card ----------
 function FundCard({ fund, timeframes, onCompare, onDeep, onSetJoin, onRename, onRemove }) {
   return (
-    <div className="p-4 active:bg-slate-50 transition" onClick={onCompare}>
+    <div className="p-4 bg-white border-y border-slate-200 last:border-b-0 active:bg-slate-50 transition" onClick={onCompare}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="font-bold text-slate-900 text-sm">{fund.nickname || fund.name}</div>
