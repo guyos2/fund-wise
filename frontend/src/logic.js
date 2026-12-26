@@ -5,7 +5,7 @@
 export const STATUS = {
   top: { label: 'מוביל', pill: 'bg-white text-slate-700 border-slate-300', dot: 'bg-[#5f8f7b]' },
   avg: { label: 'במעקב', pill: 'bg-white text-slate-700 border-slate-300', dot: 'bg-[#b08d57]' },
-  lag: { label: 'בפיגור', pill: 'bg-white text-slate-700 border-slate-300', dot: 'bg-[#b3706f]' },
+  lag: { label: 'בפיגור', pill: 'bg-white text-slate-700 border-slate-300', dot: 'bg-[#bf5450]' },
 };
 
 // מסווג קופה: 'top' אם תשואת השנה (y1) גבוהה ב-1%+ מממוצע הקטגוריה, 'lag' אם נמוכה ב-1%+, אחרת 'avg'.

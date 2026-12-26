@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
   ArrowUpDown, X, Search, TrendingUp, Info, Plus, CheckCircle2,
-  AlertCircle, Calendar, ChevronDown, Layers, Loader2, Trophy, LogOut,
+  Calendar, ChevronDown, Layers, Loader2, Trophy, LogOut,
   MoreVertical, Pencil, Trash2, RefreshCw, SlidersHorizontal,
   BarChart3, ScanSearch,
 } from 'lucide-react';
@@ -976,11 +976,19 @@ function EmptyWelcome({ onAdd }) {
   );
 }
 
+// הסימן הפנימי של CheckCircle2 ו-AlertCircle, בלי העיגול ומוגדל לגודל של TrendingUp.
+const innerIcon = (d, weight = 1) => ({ className, strokeWidth }) => (
+  <svg viewBox="6.5 6.5 11 11" className={className} fill="none" stroke="currentColor"
+    strokeWidth={strokeWidth * weight * 11 / 24} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
+);
+const CheckMark = innerIcon('m9 12 2 2 4-4');
+const AlertMark = innerIcon('M12 8.4v4.2M12 15.4h.01', 1.4);
+
 // מעל הממוצע, סביבו או מתחתיו. גוונים מאופקים בכוונה, בלי רקע.
 const KPI_ICONS = {
   top: [TrendingUp, 'text-[#5f8f7b]'],
-  avg: [CheckCircle2, 'text-[#b08d57]'],
-  lag: [AlertCircle, 'text-[#b3706f]'],
+  avg: [CheckMark, 'text-[#b08d57]'],
+  lag: [AlertMark, 'text-[#bf5450]'],
 };
 
 function KpiCard({ status, value, title, sub, note, active, onClick }) {
