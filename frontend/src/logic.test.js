@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   fundStatus, computeKpiStats, filterWatchlist,
-  TIMEFRAMES, DEFAULT_TIMEFRAMES, parseTimeframes, toggleTimeframe, defaultSortKey, nameHasCompany,
+  TIMEFRAMES, DEFAULT_TIMEFRAMES, parseTimeframes, toggleTimeframe, defaultSortKey,
 } from './logic';
 
 const fund = (over = {}) => ({
@@ -105,17 +105,5 @@ describe('timeframes', () => {
     expect(defaultSortKey(null, ['m1', 'ytd', 'y1'])).toBe('y1');
     expect(defaultSortKey(null, ['m1', 'ytd'])).toBe('ytd');
     expect(defaultSortKey(null, ['y3', 'y5'])).toBe('y3');
-  });
-});
-
-describe('nameHasCompany', () => {
-  it('מזהה את החברה בתוך שם הקופה', () => {
-    expect(nameHasCompany('כלל גמל לעתיד עוקב מדד S&P 500', 'כלל פנסיה וגמל בע"מ')).toBe(true);
-    expect(nameHasCompany('הפניקס השתלמות מניות', 'הפניקס פנסיה וגמל בע"מ')).toBe(true);
-  });
-  it('לא מסתיר את החברה כשהיא לא מופיעה בשם', () => {
-    expect(nameHasCompany('קופה כללית לפיצויים', 'כלל פנסיה וגמל בע"מ')).toBe(false);
-    expect(nameHasCompany('קרן השתלמות לעובדי בנק ישראל', 'מיטב גמל ופנסיה בע"מ')).toBe(false);
-    expect(nameHasCompany('קרן כלשהי', undefined)).toBe(false);
   });
 });

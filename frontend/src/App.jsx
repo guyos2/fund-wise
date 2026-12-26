@@ -11,7 +11,7 @@ import { supabase, loginFromUrl, LOCAL_MODE } from './supabase';
 import Login from './Login';
 import UpdateNotice from './UpdateNotice';
 import {
-  STATUS, computeKpiStats, filterWatchlist, nameHasCompany,
+  STATUS, computeKpiStats, filterWatchlist,
   TIMEFRAMES, TIMEFRAMES_STORAGE_KEY, parseTimeframes, toggleTimeframe, defaultSortKey, isDefaultTimeframes,
 } from './logic';
 
@@ -465,7 +465,7 @@ export default function App() {
                   <span className="text-xs font-medium text-slate-500">קטגוריה: <strong>{focusedFund.category}</strong> ({categoryPeers.length} קופות בקבוצה)</span>
                 </div>
                 <h2 className="text-xl font-extrabold text-slate-900 mt-1">{focusedFund.name}</h2>
-                <p className="text-xs text-slate-500">{!nameHasCompany(focusedFund.name, focusedFund.company) && <>חברה מנהלת: {focusedFund.company} • </>}קוד אוצר: {focusedFund.code}</p>
+                <p className="text-xs text-slate-500">קוד אוצר: {focusedFund.code}</p>
               </div>
               <button onClick={() => setIsPanelOpen(false)} className="flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-slate-900 bg-white border border-slate-200 px-3 py-1.5 rounded-lg shadow-sm transition cursor-pointer">✕ סגור</button>
             </div>
@@ -508,16 +508,11 @@ export default function App() {
                       const isUserFund = fund.isOwned;
                       const isTop = fund.id === topPerformerId;
                       return (
-                        <tr key={fund.id} className={`transition ${isUserFund ? 'bg-blue-50/90 border-r-4 border-blue-600 font-bold' : 'hover:bg-slate-50'}`}>
+                        <tr key={fund.id} className={`transition ${isUserFund ? 'bg-blue-50/90 shadow-[inset_-4px_0_0_#2563eb] font-bold' : 'hover:bg-slate-50'}`}>
                           <td className="py-3.5 px-4">
-                            <div className="flex items-center gap-2">
-                              {isTop && <span title="מובילת קטגוריה לתקופה זו">🥇</span>}
-                              <div>
-                                <span className="font-bold text-slate-900">{fund.name.replace('S&P 500', 'S&P\u00a0500')}</span>
-                                {isUserFund && <span className="mr-2 inline-block whitespace-nowrap text-[10px] bg-blue-600 text-white font-bold px-1.5 py-0.5 rounded">הקופה שלי</span>}
-                                {!nameHasCompany(fund.name, fund.company) && <span className="block text-xs font-normal text-slate-500">{fund.company}</span>}
-                              </div>
-                            </div>
+                            <span className="font-bold text-slate-900">{fund.name.replace('S&P 500', 'S&P\u00a0500')}</span>
+                            {isTop && <span title="מובילת קטגוריה לתקופה זו" className="mr-2">🥇</span>}
+                            {isUserFund && <span className="mr-2 inline-block whitespace-nowrap text-[10px] bg-blue-600 text-white font-bold px-1.5 py-0.5 rounded">הקופה שלי</span>}
                           </td>
                           {compareTimeframes.map((tf) => (
                             <td key={tf.key} className={`py-3.5 px-3 text-center font-mono text-xs ${panelSortKey === tf.key ? 'bg-amber-50/50 font-bold text-slate-900' : ''}`}>
@@ -941,7 +936,6 @@ function PeerCard({ fund, rank, isTop, sortKey, avg }) {
             <span className="line-clamp-2">{fund.name.replace('S&P 500', 'S&P\u00a0500')}</span>
             {mine && <span className="text-[9px] bg-blue-600 text-white font-bold px-1.5 py-0.5 rounded flex-shrink-0">שלי</span>}
           </div>
-          {!nameHasCompany(fund.name, fund.company) && <div className="text-[11px] text-slate-400 truncate">{fund.company}</div>}
         </div>
       </div>
       <div className="text-left flex-shrink-0">
