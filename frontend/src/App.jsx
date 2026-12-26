@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
   ArrowUpDown, X, Search, TrendingUp, Info, Plus, CheckCircle2,
-  AlertCircle, Calendar, Layers, Loader2, Trophy, LogOut,
+  AlertCircle, Calendar, ChevronDown, Layers, Loader2, Trophy, LogOut,
   MoreVertical, Pencil, Trash2, RefreshCw, SlidersHorizontal,
   BarChart3, ScanSearch,
 } from 'lucide-react';
@@ -25,6 +25,12 @@ const pct = (v, withSign = false) =>
 
 // "202512" <-> ערך של <input type="month"> שהוא "2025-12"
 const ymToInput = (d) => (d && d.length >= 6 ? `${d.slice(0, 4)}-${d.slice(4, 6)}` : '');
+const ymLabel = (d) => new Date(+d.slice(0, 4), +d.slice(4, 6) - 1)
+  .toLocaleDateString('he-IL', { month: 'long', year: 'numeric' });
+const thisMonth = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+};
 const inputToYm = (s) => (s ? s.replace('-', '') : null);
 
 export default function App() {
@@ -389,7 +395,7 @@ export default function App() {
                         </td>
                       ))}
                       <td className="py-4 px-3 text-center" onClick={(e) => e.stopPropagation()}>
-                        <input type="month" value={ymToInput(fund.joinDate)} max="2026-12"
+                        <input type="month" value={ymToInput(fund.joinDate)} max={thisMonth()}
                           onChange={(e) => setJoin(fund, e.target.value)}
                           className="text-[10px] border border-slate-200 rounded px-1 py-0.5 w-[96px] text-slate-600 cursor-pointer" />
                         <div className={`font-mono text-xs font-bold mt-1 ${fund.returnSinceJoin == null ? 'text-slate-300' : fund.returnSinceJoin >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
@@ -811,6 +817,27 @@ function TimeframePicker({ selected, onToggle }) {
 }
 
 // ---------- Mobile: portfolio fund card ----------
+// שורת "מאז הצטרפות" בכרטיס. בורר החודש של הדפדפן שקוף ומונח מעל הטקסט: כך התאריך
+// מוצג בעברית ובעיצוב שלנו, והלחיצה עדיין פותחת את הבורר הרגיל של הטלפון.
+function JoinRow({ fund, onSetJoin }) {
+  const v = fund.returnSinceJoin;
+  const openPicker = (e) => { try { e.currentTarget.showPicker?.(); } catch { /* הבורר נפתח גם לבד */ } };
+  return (
+    <div className="mt-2 bg-slate-50 rounded-lg px-3 py-2.5 flex items-center justify-between gap-3 text-xs" onClick={(e) => e.stopPropagation()}>
+      <span className="relative inline-flex items-center gap-1 text-slate-500">
+        {fund.joinDate ? <>מאז הצטרפות <span className="font-semibold text-slate-800">{ymLabel(fund.joinDate)}</span></> : 'הוספת חודש הצטרפות'}
+        <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+        <input type="month" aria-label="חודש הצטרפות" value={ymToInput(fund.joinDate)} max={thisMonth()}
+          onClick={openPicker} onChange={(e) => onSetJoin(e.target.value)}
+          className="absolute -inset-y-2.5 inset-x-0 w-full opacity-0 cursor-pointer" />
+      </span>
+      {fund.joinDate && (
+        <span dir="ltr" className={`font-mono font-bold ${v == null ? 'text-slate-300' : v >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>{pct(v, true)}</span>
+      )}
+    </div>
+  );
+}
+
 function FundCard({ fund, timeframes, onCompare, onDeep, onSetJoin, onRename, onRemove }) {
   return (
     <div className="p-4 bg-white border-y border-slate-200 last:border-b-0 active:bg-slate-50 transition" onClick={onCompare}>
@@ -831,25 +858,12 @@ function FundCard({ fund, timeframes, onCompare, onDeep, onSetJoin, onRename, on
           return (
             <div key={tf.key} className="bg-slate-50 rounded-lg px-2 py-1.5 text-center">
               <div className="text-[10px] text-slate-400 font-medium">{tf.label}</div>
-              <div className={`font-mono text-xs font-bold ${v == null ? 'text-slate-300' : isYtd ? 'text-emerald-700' : v < 0 ? 'text-rose-600' : 'text-slate-800'}`}>{pct(v, isYtd)}</div>
+              <div dir="ltr" className={`font-mono text-xs font-bold ${v == null ? 'text-slate-300' : isYtd ? 'text-emerald-700' : v < 0 ? 'text-rose-600' : 'text-slate-800'}`}>{pct(v, isYtd)}</div>
             </div>
           );
         })}
       </div>
-      <div className="mt-3 bg-indigo-50 border border-indigo-100 rounded-lg px-3 py-2 flex items-center justify-between gap-2" onClick={(e) => e.stopPropagation()}>
-        <label className="flex items-center gap-1.5 text-[11px] text-indigo-900 font-semibold">
-          <Calendar className="w-3.5 h-3.5 text-indigo-500" /> הצטרפות:
-          <input type="month" value={ymToInput(fund.joinDate)} max="2026-12"
-            onChange={(e) => onSetJoin(e.target.value)}
-            className="bg-white border border-indigo-200 rounded px-1.5 py-0.5 text-[11px] text-indigo-900" />
-        </label>
-        {fund.returnSinceJoin != null ? (
-          <div className="text-left">
-            <div className="text-[9px] text-indigo-400 font-medium">מאז הצטרפות</div>
-            <div className={`font-mono text-sm font-black ${fund.returnSinceJoin >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>{pct(fund.returnSinceJoin, true)}</div>
-          </div>
-        ) : <span className="text-[10px] text-indigo-400">הגדר מועד</span>}
-      </div>
+      <JoinRow fund={fund} onSetJoin={onSetJoin} />
       <div className="flex gap-2 mt-3" onClick={(e) => e.stopPropagation()}>
         <button onClick={onCompare} className="flex-1 inline-flex items-center justify-center gap-1 text-xs font-bold py-2.5 rounded-lg bg-slate-900 text-amber-400 active:bg-slate-800 cursor-pointer"><BarChart3 className="w-3.5 h-3.5" strokeWidth={2.25} />השוואה</button>
         <button onClick={onDeep} className="flex-1 inline-flex items-center justify-center gap-1 text-xs font-bold py-2.5 rounded-lg border border-slate-200 bg-white text-slate-700 active:bg-slate-50 cursor-pointer"><ScanSearch className="w-3.5 h-3.5 text-amber-600" strokeWidth={2.25} />פירוט</button>
@@ -879,7 +893,7 @@ function MobileCompareSheet({ focusedFund, peers, loading, timeframes, sortKey, 
       <div className="bg-white border-b border-slate-200 px-3 py-2 flex gap-1.5 overflow-x-auto flex-shrink-0">
         {tfs.map((t) => (
           <button key={t.key} onClick={() => setSortKey(t.key)}
-            className={`whitespace-nowrap text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-1 flex-shrink-0 cursor-pointer ${sortKey === t.key ? (t.key === 'sinceJoin' ? 'bg-indigo-600 text-white' : 'bg-slate-900 text-amber-400') : 'bg-slate-100 text-slate-600'}`}>
+            className={`whitespace-nowrap text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-1 flex-shrink-0 cursor-pointer ${sortKey === t.key ? 'bg-slate-900 text-amber-400' : 'bg-slate-100 text-slate-600'}`}>
             {sortKey === t.key && <span>✓</span>}{t.label}
           </button>
         ))}
