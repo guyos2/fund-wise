@@ -604,12 +604,9 @@ export default function App() {
       {isSearchModalOpen && (
         <Dialog label="הוספת קופה לתיק האישי" onClose={closeSearch} className="max-w-2xl overflow-hidden flex flex-col max-h-[85vh]">
             <div className="p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-slate-900 text-amber-400 flex items-center justify-center"><Plus className="w-5 h-5" /></div>
-                <div>
-                  <h3 className="text-base font-bold text-slate-900">הוספת קופה לתיק האישי</h3>
-                  <p className="text-xs text-slate-600">חיפוש קופות גמל, קרנות השתלמות, גמל להשקעה ופנסיה</p>
-                </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">הוספת קופה לתיק האישי</h3>
+                <p className="text-xs text-slate-600">חיפוש והוספה של קופות לתיק האישי</p>
               </div>
               <CloseButton onClick={closeSearch} />
             </div>
