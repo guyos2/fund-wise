@@ -80,7 +80,7 @@ cd frontend && npm run test:watch      # frontend במצב watch
 | `/api/meta` (ציבורי) | `test_api.py` | 2 | 200, period |
 | `/api/watchlist` + אימות | `test_api.py` | 2 | 401 בלי טוקן, catAvgYtd, peerCount, sinceJoin |
 | `/api/category` | `test_api.py` | 2 | focused+peers, מיון, sinceJoin למתחרים, 404 |
-| `/api/deepdive` | `test_api.py` | 2 | win-rate, monthlyHistory, exposures |
+| `/api/deepdive` | `test_api.py` | 2 | win-rate, monthlyHistory |
 | `/api/search` | `test_api.py` | 2 | רשימה, סינון לפי type |
 | לוגיקת frontend (סטטוס/KPI/סינון) | `frontend/src/logic.test.js` | 1 (Vitest) | `fundStatus` (ספים/גבולות), `computeKpiStats`, `filterWatchlist` (קוד/שם/כינוי/סוג/סטטוס) |
 | מקור נתונים live | `test_cma_api.py` | 3 `@live` | datasets חיים מחזירים נתונים תקינים |
