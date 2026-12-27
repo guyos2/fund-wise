@@ -133,3 +133,6 @@ export function defaultSortKey(joinDate, selected) {
   if (joinDate) return 'sinceJoin';
   return ['y1', 'ytd'].find((k) => selected.includes(k)) || selected[0];
 }
+
+// שם המקור הרשמי של הנתונים: קרנות הפנסיה מגיעות מפנסיה-נט, וכל השאר מגמל-נט.
+export const sourceName = (dataset) => (dataset === 'pensia' ? 'פנסיה-נט' : 'גמל-נט');
