@@ -105,7 +105,7 @@ export function topFundId(funds, key) {
 
 // צבע לפי הסימן: ירוק לחיובי, אדום לשלילי.
 export const signColor = (v) =>
-  (v == null ? 'text-slate-400' : v < 0 ? 'text-rose-600' : v > 0 ? 'text-emerald-700' : 'text-slate-700');
+  (v == null ? 'text-slate-600' : v < 0 ? 'text-rose-700' : v > 0 ? 'text-emerald-700' : 'text-slate-700');
 
 // ---------- חודש הצטרפות ----------
 // קורא "2019-05" (בורר החודש) או "05/2019" (הקלדה בדפדפן בלי בורר) ומחזיר "201905".

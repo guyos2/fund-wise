@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 
 // מדיניות הפרטיות של גרסת הענן. כל שינוי במה שנשמר (supabase/*.sql) או בספקים מחייב עדכון כאן.
 const CONTACT = import.meta.env.VITE_CONTACT_EMAIL;
@@ -27,10 +27,11 @@ const SECTIONS = [
 ];
 
 export default function Privacy() {
+  useEffect(() => { document.title = 'מדיניות פרטיות · גמלע Wise'; }, []);
   return (
     <div className="min-h-screen bg-slate-100 text-slate-800 font-sans py-10 px-4" dir="rtl">
       <main className="max-w-2xl mx-auto bg-white rounded-2xl border border-slate-200 p-6 sm:p-10">
-        <a href="/" className="text-sm text-slate-500 hover:text-slate-800">→ חזרה לגמלע Wise</a>
+        <a href="/" className="tap inline-flex items-center text-sm text-slate-600 hover:text-slate-900">→ חזרה לגמלע Wise</a>
         <h1 className="mt-4 text-2xl font-black text-slate-900">מדיניות פרטיות</h1>
         <p className="mt-2 text-sm text-slate-600">חלה על החשבון אונליין. בגרסה שמותקנת במחשב התיק נשמר רק אצלך. עודכן בדצמבר 2026.</p>
         {SECTIONS.map(([title, items]) => (

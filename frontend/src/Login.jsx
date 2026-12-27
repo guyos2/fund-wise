@@ -36,6 +36,8 @@ export default function Login({ linkError }) {
     return () => clearTimeout(t);
   }, [wait]);
 
+  useEffect(() => { document.title = 'כניסה · גמלע Wise'; }, []);
+
   const google = async () => {
     setErr(null);
     const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: REDIRECT } });
@@ -56,11 +58,11 @@ export default function Login({ linkError }) {
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900 font-sans flex flex-col" dir="rtl">
       <header className="w-full max-w-[1040px] mx-auto px-5 py-[18px] flex items-center justify-between">
-        <a href="/" className="flex items-center gap-2.5 text-lg font-extrabold">
+        <a href="/" className="tap flex items-center gap-2.5 text-lg font-extrabold">
           <span className="w-9 h-9 rounded-[10px] bg-slate-900 text-amber-400 grid place-items-center font-black">ג</span>
           גמלע Wise
         </a>
-        <a href="/" className="text-sm font-semibold text-slate-700 hover:text-slate-900">לעמוד הבית ←</a>
+        <a href="/" className="tap inline-flex items-center text-sm font-semibold text-slate-700 hover:text-slate-900">לעמוד הבית ←</a>
       </header>
 
       <main className="flex-1 w-full max-w-[440px] mx-auto px-5 pt-8 sm:pt-14 pb-16">
@@ -72,7 +74,7 @@ export default function Login({ linkError }) {
               <p className="mt-3 text-[17px] leading-relaxed text-slate-700">
                 שלחנו קישור כניסה אל <bdi className="inline-block max-w-full font-bold text-slate-900 break-words">{sentTo}</bdi>. לחיצה עליו פותחת את התיק.
               </p>
-              <p className="mt-6 pt-5 border-t border-slate-200 text-sm text-slate-500 leading-relaxed">
+              <p className="mt-6 pt-5 border-t border-slate-200 text-sm text-slate-600 leading-relaxed">
                 לא הגיע? כדאי לבדוק בספאם, או{' '}
                 <button type="button" onClick={() => sendLink()} disabled={busy || wait > 0} className={LINK}>
                   {wait > 0 ? `לנסות שוב בעוד ${wait} שניות` : 'לנסות שוב'}
@@ -91,12 +93,12 @@ export default function Login({ linkError }) {
                 <label htmlFor="email" className="block text-sm font-bold text-slate-700 mb-1.5">כתובת מייל</label>
                 <input id="email" type="email" required autoComplete="email" dir="ltr" value={email}
                   onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com"
-                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-left placeholder:text-slate-400 focus:outline-none focus:border-slate-900 focus:ring-2 focus:ring-amber-400" />
+                  className="field w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-left placeholder:text-slate-600" />
                 <button type="submit" disabled={busy} className={`${BTN_PRIMARY} mt-3`}>
                   {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : <>שלחו לי קישור כניסה <ArrowLeft className="w-[18px] h-[18px]" /></>}
                 </button>
               </form>
-              <div className="flex items-center gap-3 my-5 text-[13px] text-slate-500">
+              <div className="flex items-center gap-3 my-5 text-[13px] text-slate-600">
                 <span className="flex-1 h-px bg-slate-200" />או<span className="flex-1 h-px bg-slate-200" />
               </div>
             </>)}
@@ -107,11 +109,11 @@ export default function Login({ linkError }) {
           {err && <p role="alert" className="mt-4 rounded-xl bg-rose-100 text-rose-700 text-sm font-semibold px-4 py-3">{err}</p>}
         </div>
 
-        <p className="mt-5 px-1 text-[13px] leading-relaxed text-slate-500">
+        <p className="mt-5 px-1 text-[13px] leading-relaxed text-slate-600">
           נשמרים אצלנו כתובת המייל והקופות שלך, ואפשר למחוק הכול בכל רגע.{' '}
           <a href="/privacy" className="underline hover:text-slate-900">מדיניות פרטיות</a>
         </p>
-        <p className="mt-2 px-1 text-[13px] text-slate-500">
+        <p className="mt-2 px-1 text-[13px] text-slate-600">
           אפשר גם בלי חשבון: <a href="/#install" className="underline hover:text-slate-900">התקנה במחשב</a>
         </p>
       </main>

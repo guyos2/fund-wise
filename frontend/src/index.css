@@ -3,3 +3,20 @@
 :root { font-family: "Heebo", system-ui, -apple-system, "Segoe UI", sans-serif; }
 body { margin: 0; }
 .font-sans { font-family: "Heebo", system-ui, -apple-system, sans-serif; }
+
+/* שטח לחיצה של 44px לפחות, בנייד ובמסכי מגע. tap מגדיל את הכפתור עצמו;
+   tap-area משאיר אותו קטן ומרחיב רק את השטח שמגיב ללחיצה. */
+@utility tap {
+  @media (width < 48rem), (pointer: coarse) { min-width: 2.75rem; min-height: 2.75rem; }
+}
+@utility tap-area {
+  position: relative;
+  @media (width < 48rem), (pointer: coarse) {
+    &::after { content: ""; position: absolute; inset-inline: 0; top: 50%; height: 2.75rem; translate: 0 -50%; }
+  }
+}
+
+/* שדה טקסט: כשהוא פעיל רואים מסגרת כהה וטבעת זהב. */
+@utility field {
+  &:focus { outline: none; border-color: var(--color-slate-900); box-shadow: 0 0 0 2px var(--color-amber-400); }
+}
