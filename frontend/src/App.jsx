@@ -13,13 +13,14 @@ import UpdateNotice from './UpdateNotice';
 import {
   STATUS, computeKpiStats, filterWatchlist,
   TIMEFRAMES, TIMEFRAMES_STORAGE_KEY, parseTimeframes, toggleTimeframe, defaultSortKey, isDefaultTimeframes,
-  ymSlash, lateStart,
+  ymSlash, lateStart, sortByReturn, averageReturn, topFundId, signColor, parseMonth,
 } from './logic';
 
 // העדפת תצוגה בלבד (אילו טווחים מוצגים) — נשמרת בדפדפן. localStorage עלול להיות חסום.
 const readStoredTimeframes = () => {
   try { return parseTimeframes(localStorage.getItem(TIMEFRAMES_STORAGE_KEY)); } catch { return parseTimeframes(null); }
 };
+const SAVE_FAILED = 'השמירה נכשלה. נסו שוב בעוד רגע.';
 const TYPE_FILTERS = ['הכל', 'קרן השתלמות', 'קופת גמל', 'גמל להשקעה', 'קרן פנסיה'];
 
 const pct = (v, withSign = false) =>
@@ -33,7 +34,12 @@ const thisMonth = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 };
-const inputToYm = (s) => (s ? s.replace('-', '') : null);
+// Firefox ו-Safari במחשב: אין בורר חודש, והשדה הוא טקסט רגיל.
+const HAS_MONTH_PICKER = (() => {
+  const i = document.createElement('input');
+  i.type = 'month';
+  return i.type === 'month';
+})();
 
 export default function App() {
   const [loginError, setLoginError] = useState(null); // קישור כניסה שפג או נפתח בדפדפן אחר
@@ -51,6 +57,8 @@ export default function App() {
   const [isPanelOpen, setIsPanelOpen] = useState(false);
   const [panelData, setPanelData] = useState(null); // {focused, peers}
   const [panelLoading, setPanelLoading] = useState(false);
+  const [panelError, setPanelError] = useState(null); // הקופה שהטעינה שלה נכשלה
+  const panelRequest = useRef(0); // רק התשובה לבקשה האחרונה מוצגת
   const [panelSortKey, setPanelSortKey] = useState('ytd');
   const [panelSortDirection, setPanelSortDirection] = useState('desc');
 
@@ -61,10 +69,13 @@ export default function App() {
   const [searchResults, setSearchResults] = useState([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchDoneKey, setSearchDoneKey] = useState(null);
+  const [searchError, setSearchError] = useState(false);
+  const searchRequest = useRef(0);
+  const [togglingId, setTogglingId] = useState(null); // הוספה/הסרה שרצה עכשיו
 
   // Deep dive modal
   const [deepDive, setDeepDive] = useState(null);
-  const [deepLoading, setDeepLoading] = useState(false);
+  const deepRequest = useRef(0);
 
   // עריכת שם / הסרה
   const [renaming, setRenaming] = useState(null); // {fund, value}
@@ -152,29 +163,20 @@ export default function App() {
     setPanelSortKey((k) => (k === 'sinceJoin' || visibleTf.includes(k) ? k : defaultSortKey(null, visibleTf)));
   }, [visibleTf]);
 
-  const sortedPeers = useMemo(() => {
-    return [...categoryPeers].sort((a, b) => {
-      const va = a.returns[panelSortKey] ?? -Infinity;
-      const vb = b.returns[panelSortKey] ?? -Infinity;
-      return panelSortDirection === 'desc' ? vb - va : va - vb;
-    });
-  }, [categoryPeers, panelSortKey, panelSortDirection]);
+  const sortedPeers = useMemo(
+    () => sortByReturn(categoryPeers, panelSortKey, panelSortDirection),
+    [categoryPeers, panelSortKey, panelSortDirection],
+  );
 
   const categoryAverages = useMemo(() => {
     const out = {};
     [{ key: 'sinceJoin' }, ...activeTimeframes].forEach(({ key }) => {
-      const vals = categoryPeers.map((f) => f.returns[key]).filter((v) => v != null);
-      out[key] = vals.length ? Number((vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2)) : null;
+      out[key] = averageReturn(categoryPeers, key);
     });
     return out;
   }, [categoryPeers, activeTimeframes]);
 
-  const topPerformerId = useMemo(() => {
-    if (!categoryPeers.length) return null;
-    return [...categoryPeers].sort(
-      (a, b) => (b.returns[panelSortKey] ?? -Infinity) - (a.returns[panelSortKey] ?? -Infinity),
-    )[0]?.id;
-  }, [categoryPeers, panelSortKey]);
+  const topPerformerId = useMemo(() => topFundId(categoryPeers, panelSortKey), [categoryPeers, panelSortKey]);
 
   const handlePanelSort = (key) => {
     if (panelSortKey === key) setPanelSortDirection((p) => (p === 'desc' ? 'asc' : 'desc'));
@@ -182,32 +184,46 @@ export default function App() {
   };
 
   const openComparisonPanel = async (fund) => {
+    const request = ++panelRequest.current;
     setIsPanelOpen(true);
+    setPanelError(null);
     setPanelLoading(true);
     setPanelData(null);
     try {
       const data = await api.category(fund.dataset, fund.fund_id);
+      if (request !== panelRequest.current) return; // בינתיים נפתחה קופה אחרת
       setPanelData(data);
       // אם הגדרת מועד הצטרפות — מתחילים ממוינים לפי "מאז הצטרפות" (זו ההשוואה הרלוונטית).
       setPanelSortKey(defaultSortKey(data.joinDate, visibleTf));
       setPanelSortDirection('desc');
-    } finally { setPanelLoading(false); }
+    } catch {
+      if (request === panelRequest.current) setPanelError(fund);
+    } finally { if (request === panelRequest.current) setPanelLoading(false); }
   };
 
   const openDeepDive = async (fund) => {
-    setDeepLoading(true);
+    const request = ++deepRequest.current;
     setDeepDive({ loading: true, name: fund.name });
-    try { setDeepDive(await api.deepDive(fund.dataset, fund.fund_id)); }
-    finally { setDeepLoading(false); }
+    let next;
+    try { next = await api.deepDive(fund.dataset, fund.fund_id); }
+    catch { next = { error: true, name: fund.name, fund }; }
+    if (request === deepRequest.current) setDeepDive(next); // לא אם נסגר או נפתחה קופה אחרת
   };
+  const closeDeepDive = () => { deepRequest.current++; setDeepDive(null); };
 
   // "לא נמצאו" מוצג רק אחרי שהחיפוש הנוכחי באמת חזר (searchDoneKey), לא בזמן ההמתנה.
   const searchKey = `${addFundSearch.trim()}|${selectedTypeFilter}`;
   const runSearch = useCallback(async () => {
+    const request = ++searchRequest.current;
     setSearchLoading(true);
-    try { setSearchResults(await api.search(addFundSearch, selectedTypeFilter)); }
-    catch { setSearchResults([]); }
-    finally { setSearchLoading(false); setSearchDoneKey(searchKey); }
+    let results = [], failed = false;
+    try { results = await api.search(addFundSearch, selectedTypeFilter); }
+    catch { failed = true; }
+    if (request !== searchRequest.current) return; // תשובה לחיפוש קודם
+    setSearchResults(results);
+    setSearchError(failed);
+    setSearchLoading(false);
+    setSearchDoneKey(searchKey);
   }, [addFundSearch, selectedTypeFilter, searchKey]);
 
   useEffect(() => {
@@ -217,13 +233,18 @@ export default function App() {
   }, [isSearchModalOpen, runSearch]);
 
   const toggleOwnership = async (fund) => {
-    if (fund.isOwned) await api.removeFund(fund.dataset, fund.fund_id);
-    else await api.addFund(fund.dataset, fund.fund_id, fund.name);
-    await Promise.all([refreshWatchlist(), runSearch()]);
+    if (togglingId) return; // לחיצה כפולה הייתה מוסיפה את הקופה פעמיים
+    setTogglingId(fund.id);
+    try {
+      if (fund.isOwned) await api.removeFund(fund.dataset, fund.fund_id);
+      else await api.addFund(fund.dataset, fund.fund_id, fund.name);
+      await Promise.all([refreshWatchlist(), runSearch()]);
+    } catch { window.alert(SAVE_FAILED); } finally { setTogglingId(null); }
   };
 
-  const setJoin = async (fund, inputValue) => {
-    await api.setJoinDate(fund.dataset, fund.fund_id, inputToYm(inputValue));
+  const setJoin = async (fund, ym) => {
+    try { await api.setJoinDate(fund.dataset, fund.fund_id, ym); }
+    catch { window.alert(SAVE_FAILED); return; }
     await refreshWatchlist();
   };
 
@@ -235,7 +256,7 @@ export default function App() {
       await api.renameFund(renaming.fund.dataset, renaming.fund.fund_id, name);
       setRenaming(null);
       await refreshWatchlist();
-    } finally { setRowBusy(false); }
+    } catch { window.alert(SAVE_FAILED); } finally { setRowBusy(false); }
   };
 
   const doRemove = async () => {
@@ -245,7 +266,7 @@ export default function App() {
       await api.removeFund(removing.dataset, removing.fund_id);
       setRemoving(null);
       await refreshWatchlist();
-    } finally { setRowBusy(false); }
+    } catch { window.alert(SAVE_FAILED); } finally { setRowBusy(false); }
   };
 
   const filteredWatch = filterWatchlist(watchlist, watchlistSearch, statusFilter);
@@ -402,7 +423,7 @@ export default function App() {
                         <span className="block text-xs font-normal text-slate-400">{fund.company} • קוד: {fund.code}</span>
                       </td>
                       {activeTimeframes.map((tf) => (
-                        <td key={tf.key} className={`py-4 px-3 text-center font-mono text-xs ${tf.key === 'ytd' ? 'font-bold text-emerald-700' : ''}`}>
+                        <td key={tf.key} className={`py-4 px-3 text-center font-mono text-xs ${tf.key === 'ytd' ? `font-bold ${signColor(fund.returns.ytd)}` : ''}`}>
                           <span dir="ltr">{pct(fund.returns[tf.key], tf.key === 'ytd')}</span>
                         </td>
                       ))}
@@ -451,7 +472,7 @@ export default function App() {
       {/* MOBILE: full-screen comparison sheet */}
       {isPanelOpen && (
         <MobileCompareSheet
-          focusedFund={focusedFund} peers={sortedPeers} loading={panelLoading} timeframes={compareTimeframes}
+          focusedFund={focusedFund} peers={sortedPeers} loading={panelLoading} onRetry={panelError && (() => openComparisonPanel(panelError))} timeframes={compareTimeframes}
           sortKey={panelSortKey} setSortKey={(k) => { setPanelSortKey(k); setPanelSortDirection('desc'); }}
           averages={categoryAverages} picker={<TimeframePicker selected={visibleTf} onToggle={toggleTf} />} topId={topPerformerId} peerCount={categoryPeers.length}
           onClose={() => setIsPanelOpen(false)} />
@@ -464,7 +485,8 @@ export default function App() {
         className="hidden md:flex fixed w-full lg:w-[88%] max-w-[1280px] bg-white border-l border-slate-200 shadow-2xl z-50 flex-col transition-transform duration-300 ease-in-out">
         {panelLoading || !focusedFund ? (
           <div className="flex-1 flex items-center justify-center text-slate-400">
-            {isPanelOpen && <Loader2 className="w-7 h-7 animate-spin" />}
+            {panelError ? <RetryNote onRetry={() => openComparisonPanel(panelError)} onClose={() => setIsPanelOpen(false)} />
+              : isPanelOpen && <Loader2 className="w-7 h-7 animate-spin" />}
           </div>
         ) : (
           <>
@@ -587,6 +609,8 @@ export default function App() {
             <div className="flex-1 overflow-y-auto p-5 divide-y divide-slate-100">
               {searchLoading || searchDoneKey !== searchKey ? (
                 <div className="py-10 flex justify-center text-slate-400"><Loader2 className="w-6 h-6 animate-spin" /></div>
+              ) : searchError ? (
+                <div className="py-10"><RetryNote onRetry={runSearch} /></div>
               ) : searchResults.length === 0 ? (
                 <div className="py-10 text-center text-xs text-slate-400">לא נמצאו קופות שמתאימות לחיפוש</div>
               ) : searchResults.map((fund) => (
@@ -598,8 +622,8 @@ export default function App() {
                     </div>
                     <div className="text-xs text-slate-500 mt-0.5 truncate">{fund.company} • {fund.category} • שנה: <strong className={fund.returns.y1 == null ? 'text-slate-400' : fund.returns.y1 >= 0 ? 'text-emerald-700' : 'text-rose-600'}>{pct(fund.returns.y1, true)}</strong></div>
                   </div>
-                  <button onClick={() => toggleOwnership(fund)}
-                    className={`inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-1.5 rounded-lg transition cursor-pointer flex-shrink-0 ${fund.isOwned ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200' : 'bg-slate-900 text-amber-400 hover:bg-slate-800'}`}>
+                  <button onClick={() => toggleOwnership(fund)} disabled={togglingId !== null}
+                    className={`disabled:opacity-60 inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-1.5 rounded-lg transition cursor-pointer flex-shrink-0 ${fund.isOwned ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200' : 'bg-slate-900 text-amber-400 hover:bg-slate-800'}`}>
                     {fund.isOwned ? <><CheckCircle2 className="w-3.5 h-3.5" /><span>בתיק — הסרה</span></> : <><Plus className="w-3.5 h-3.5" /><span>הוספה לתיק</span></>}
                   </button>
                 </div>
@@ -622,10 +646,12 @@ export default function App() {
                 <h2 className="text-xl font-extrabold text-slate-900 mt-1">{deepDive.name}</h2>
                 {deepDive.company && <p className="text-xs text-slate-500">{deepDive.company} • {deepDive.category} • קוד אוצר: {deepDive.code}</p>}
               </div>
-              <button onClick={() => setDeepDive(null)} className="text-slate-400 hover:text-slate-700 p-1 rounded-lg transition cursor-pointer"><X className="w-5 h-5" /></button>
+              <button onClick={closeDeepDive} className="text-slate-400 hover:text-slate-700 p-1 rounded-lg transition cursor-pointer"><X className="w-5 h-5" /></button>
             </div>
-            {deepLoading || deepDive.loading ? (
+            {deepDive.loading ? (
               <div className="p-16 flex justify-center text-slate-400"><Loader2 className="w-7 h-7 animate-spin" /></div>
+            ) : deepDive.error ? (
+              <div className="p-16"><RetryNote onRetry={() => openDeepDive(deepDive.fund)} /></div>
             ) : (
               <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -667,15 +693,15 @@ export default function App() {
                     <tbody className="divide-y divide-slate-100">
                       {(deepDive.monthlyHistory || []).map((m) => {
                         const diff = m.fundReturn != null && m.catAvg != null ? m.fundReturn - m.catAvg : null;
-                        const win = diff != null && diff >= 0;
+                        const result = MONTH_RESULT[m.result] || MONTH_RESULT.none;
                         return (
-                          <tr key={m.month} className={win ? 'bg-emerald-50/40' : 'bg-rose-50/30'}>
+                          <tr key={m.month} className={result.row}>
                             <td className="py-2.5 px-4 font-mono text-xs text-slate-600">{m.month}</td>
                             <td className="py-2.5 px-3 text-center font-mono text-xs font-bold text-slate-900">{pct(m.fundReturn)}</td>
                             <td className="py-2.5 px-3 text-center font-mono text-xs text-slate-500">{pct(m.catAvg)}</td>
-                            <td className={`py-2.5 px-3 text-center font-mono text-xs font-bold ${diff == null ? 'text-slate-400' : diff >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>{pct(diff, true)}</td>
+                            <td className={`py-2.5 px-3 text-center font-mono text-xs font-bold ${result.text}`}>{pct(diff, true)}</td>
                             <td className="py-2.5 px-4 text-center hidden sm:table-cell">
-                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${win ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>{win ? 'ניצחה' : 'פיגרה'}</span>
+                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${result.pill}`}>{result.label}</span>
                             </td>
                           </tr>
                         );
@@ -827,13 +853,39 @@ function TimeframePicker({ selected, onToggle }) {
 // חודש ההצטרפות, במובייל ובדסקטופ. בורר החודש של הדפדפן שקוף ומונח מעל הטקסט: כך התאריך
 // מוצג בעברית ובעיצוב שלנו, והלחיצה עדיין פותחת את הבורר הרגיל.
 function JoinMonth({ fund, onSetJoin, prefix, empty }) {
+  const [draft, setDraft] = useState(null); // מה שמוקלד עכשיו, לפני שזה חודש שלם
+  if (!HAS_MONTH_PICKER) {
+    const saved = fund.joinDate ? ymSlash(fund.joinDate) : '';
+    const text = draft ?? saved;
+    const commit = () => {
+      const ym = text.trim() ? parseMonth(text) : '';
+      if (ym !== null && ym !== (fund.joinDate || '')) onSetJoin(ym || null);
+      if (ym !== null) setDraft(null);
+    };
+    return (
+      <label className="inline-flex items-center gap-1 text-xs text-slate-500 whitespace-nowrap">
+        {prefix}
+        <input type="text" inputMode="numeric" dir="ltr" aria-label="חודש הצטרפות" placeholder="MM/YYYY" value={text}
+          aria-invalid={text.trim() !== '' && parseMonth(text) === null}
+          onChange={(e) => setDraft(e.target.value)} onBlur={commit}
+          onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+          className="w-20 px-1.5 py-1 text-center font-semibold text-slate-800 border border-slate-200 rounded aria-[invalid=true]:border-rose-400" />
+      </label>
+    );
+  }
+  const onMonth = (e) => {
+    const ym = e.target.value ? parseMonth(e.target.value) : '';
+    if (ym === null) { setDraft(e.target.value); return; }
+    setDraft(null);
+    onSetJoin(ym || null);
+  };
   const openPicker = (e) => { try { e.currentTarget.showPicker?.(); } catch { /* הבורר נפתח גם לבד */ } };
   return (
     <span className="relative inline-flex items-center gap-1 text-xs text-slate-500 whitespace-nowrap rounded focus-within:ring-2 focus-within:ring-slate-300">
       {fund.joinDate ? <>{prefix}<span className="font-semibold text-slate-800">{ymLabel(fund.joinDate)}</span></> : empty}
       <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-      <input type="month" aria-label="חודש הצטרפות" value={ymToInput(fund.joinDate)} max={thisMonth()}
-        onClick={openPicker} onChange={(e) => onSetJoin(e.target.value)}
+      <input type="month" aria-label="חודש הצטרפות" value={draft ?? ymToInput(fund.joinDate)} max={thisMonth()}
+        onClick={openPicker} onChange={onMonth} onBlur={() => setDraft(null)}
         className="absolute -inset-y-2.5 inset-x-0 w-full opacity-0 cursor-pointer" />
     </span>
   );
@@ -850,6 +902,26 @@ function JoinReturn({ fund }) {
           className="block text-[10px] text-slate-500 whitespace-nowrap">רק מאז {ymSlash(late)}</span>
       )}
     </span>
+  );
+}
+
+// תוצאת חודש בפירוט מול ממוצע הקטגוריה (מחושבת בשרת). none = חסר נתון, ואין מה להשוות.
+const MONTH_RESULT = {
+  win: { label: 'ניצחה', row: 'bg-emerald-50/40', text: 'text-emerald-700', pill: 'bg-emerald-100 text-emerald-700' },
+  lag: { label: 'פיגרה', row: 'bg-rose-50/30', text: 'text-rose-600', pill: 'bg-rose-100 text-rose-700' },
+  tie: { label: 'שווה לממוצע', row: '', text: 'text-slate-700', pill: 'bg-slate-100 text-slate-600' },
+  none: { label: 'אין נתון', row: '', text: 'text-slate-400', pill: 'bg-slate-100 text-slate-500' },
+};
+
+function RetryNote({ onRetry, onClose }) {
+  return (
+    <div role="alert" className="text-center text-sm text-slate-600">
+      <p>הטעינה נכשלה. ייתכן שיש תקלה זמנית במקור הנתונים או בחיבור.</p>
+      <div className="mt-4 flex justify-center gap-2">
+        <button onClick={onRetry} className="bg-slate-900 text-amber-400 font-bold px-5 py-2.5 rounded-lg hover:bg-slate-800 transition cursor-pointer">נסו שוב</button>
+        {onClose && <button onClick={onClose} className="px-4 border border-slate-200 rounded-lg font-bold text-slate-600 hover:bg-slate-50 transition cursor-pointer">סגור</button>}
+      </div>
+    </div>
   );
 }
 
@@ -899,7 +971,7 @@ function FundCard({ fund, timeframes, onCompare, onDeep, onSetJoin, onRename, on
           return (
             <div key={tf.key} className="bg-slate-50 rounded-lg px-2 py-1.5 text-center">
               <div className="text-[10px] text-slate-400 font-medium">{tf.label}</div>
-              <div dir="ltr" className={`font-mono text-xs font-bold ${v == null ? 'text-slate-300' : isYtd ? 'text-emerald-700' : v < 0 ? 'text-rose-600' : 'text-slate-800'}`}>{pct(v, isYtd)}</div>
+              <div dir="ltr" className={`font-mono text-xs font-bold ${v == null ? 'text-slate-300' : isYtd ? signColor(v) : v < 0 ? 'text-rose-600' : 'text-slate-800'}`}>{pct(v, isYtd)}</div>
             </div>
           );
         })}
@@ -914,7 +986,7 @@ function FundCard({ fund, timeframes, onCompare, onDeep, onSetJoin, onRename, on
 }
 
 // ---------- Mobile: category comparison full-screen sheet ----------
-function MobileCompareSheet({ focusedFund, peers, loading, timeframes, sortKey, setSortKey, averages, topId, peerCount, picker, onClose }) {
+function MobileCompareSheet({ focusedFund, peers, loading, onRetry, timeframes, sortKey, setSortKey, averages, topId, peerCount, picker, onClose }) {
   const tfs = timeframes || TIMEFRAMES;
   const tf = tfs.find((t) => t.key === sortKey);
   return (
@@ -944,7 +1016,9 @@ function MobileCompareSheet({ focusedFund, peers, loading, timeframes, sortKey, 
       </div>
 
       {loading || !focusedFund ? (
-        <div className="flex-1 flex items-center justify-center text-slate-400"><Loader2 className="w-7 h-7 animate-spin" /></div>
+        <div className="flex-1 flex items-center justify-center text-slate-400">
+          {onRetry ? <RetryNote onRetry={onRetry} /> : <Loader2 className="w-7 h-7 animate-spin" />}
+        </div>
       ) : (
         <div className="flex-1 overflow-y-auto p-3 space-y-2">
           <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 flex items-center justify-between">
@@ -988,7 +1062,7 @@ function PeerCard({ fund, rank, isTop, sortKey, avg }) {
 const WELCOME_STEPS = [
   { title: 'מוסיפים את הקופות שלכם', text: 'קרן השתלמות, גמל, גמל להשקעה, חיסכון לכל ילד ופנסיה, מכל החברות.' },
   { title: 'רואים איפה כל קופה מדורגת', text: 'מובילה, בממוצע או בפיגור מול ממוצע הקטגוריה ב-12 החודשים האחרונים.' },
-  { title: 'משווים לעומק', text: 'מול כל הקופות באותו מסלול השקעה, וגם מאז שהצטרפתם.' },
+  { title: 'משווים לעומק', text: 'מול הקופות של 12 החברות המרכזיות באותו מסלול השקעה, וגם מאז שהצטרפתם.' },
 ];
 
 function EmptyWelcome({ onAdd }) {

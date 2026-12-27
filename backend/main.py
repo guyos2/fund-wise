@@ -4,19 +4,20 @@ returns, storage, harbituach_import) ומגיש JSON בדיוק במבנה שא�
 הרצה:  .venv/bin/python -m uvicorn backend.main:app --reload --port 8000
 """
 import os
+import re
 import sys
 import time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
-from typing import Optional
+from typing import Annotated, Optional
 from urllib.parse import urlsplit
 
 import requests
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import AfterValidator, BaseModel, StringConstraints
 
 # טעינת backend/.env לפני ייבוא config (שקורא STORAGE_BACKEND בזמן import).
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
@@ -125,22 +126,15 @@ def _period_quotes(dataset: str, period: str):
     return [cma_api.to_quote(r, dataset) for r in datasource.period_records(dataset, period)]
 
 
-def _prev_period(period: str) -> str:
-    y, m = int(period[:4]), int(period[4:6])
-    return f"{y - 1}12" if m == 1 else f"{y}{m - 1:02d}"
-
-
 @lru_cache(maxsize=8)
 def _rolling_year(dataset: str) -> dict:
     """תשואה מצטברת ב-12 החודשים האחרונים לכל קרן ב-dataset: {fund_id: % או None}.
 
     נבנה מ-12 דוחות חודשיים (בקשה אחת לכל חודש) ולא מהיסטוריה של כל קרן בנפרד —
     כך אפשר לחשב גם את ממוצע הקטגוריה בדשבורד בלי למשוך מאות היסטוריות.
-    קרן שחסר לה דיווח באחד מ-12 החודשים מקבלת None (ולא תשואה חלקית).
+    קרן שחסרה לה תשואה באחד מ-12 החודשים מקבלת None (ולא תשואה חלקית, ולא 0%).
     """
-    periods = [_latest(dataset)]
-    for _ in range(11):
-        periods.append(_prev_period(periods[-1]))
+    periods = [returns.months_back(_latest(dataset), n) for n in range(12)]
     with ThreadPoolExecutor(max_workers=6) as ex:
         per_period = list(ex.map(lambda p: datasource.period_records(dataset, p), periods))
     yields: dict = defaultdict(dict)  # fund_id -> {period: yield}
@@ -149,13 +143,8 @@ def _rolling_year(dataset: str) -> dict:
             yields[str(r.get("FUND_ID"))][period] = _to_float(r.get("MONTHLY_YIELD"))
     out = {}
     for fid, by_period in yields.items():
-        if len(by_period) < len(periods):
-            out[fid] = None
-            continue
-        factor = 1.0
-        for y in by_period.values():
-            factor *= 1 + (y or 0.0) / 100
-        out[fid] = round((factor - 1) * 100, 2)
+        ys = [by_period.get(p) for p in periods]
+        out[fid] = None if None in ys else returns.compound(ys)
     return out
 
 
@@ -277,8 +266,8 @@ def _fund_dict(q, dataset: str, owned: set, with_trailing: bool = True) -> dict:
     m4 = y2 = None
     if with_trailing:
         hist = _history(dataset, q.fund_id)
-        m4 = returns.trailing_return(hist, 4)
-        y2 = returns.trailing_return(hist, 24)
+        m4 = returns.trailing_return(hist, 4, _latest(dataset))
+        y2 = returns.trailing_return(hist, 24, _latest(dataset))
     y1 = _rolling_year(dataset).get(q.fund_id)  # שנה מתגלגלת (12 החודשים האחרונים)
     return {
         "id": f"{dataset}-{q.fund_id}",
@@ -305,6 +294,8 @@ def _fund_dict(q, dataset: str, owned: set, with_trailing: bool = True) -> dict:
 
 
 def _find_quote(dataset: str, fund_id: str):
+    if dataset not in config.DATASETS:
+        return None
     quotes = _period_quotes(dataset, _latest(dataset))
     return next((q for q in quotes if q.fund_id == fund_id), None)
 
@@ -371,16 +362,18 @@ def meta():
 # בפרודקשן הנתונים מגיעים מה-snapshot היומי, ולכן ה-endpoint זמין רק ב-local.
 REFRESH_MIN_INTERVAL = 30  # שניות — מונע הצפה של data.gov.il בלחיצות חוזרות
 _last_refresh = 0.0
-# בענן אין כפתור: שרת שנשאר דולק מנקה את הזיכרון פעם בשעה, אחרת לא היה רואה את
-# הרענון היומי של ה-snapshot.
+# שרת שנשאר דולק מנקה את הזיכרון לבד, אחרת היה ממשיך להציג את החודש הקודם: ב-snapshot
+# (שאילתה מהירה) פעם בשעה, וב-live פעמיים ביום.
 SNAPSHOT_CACHE_TTL = 3600
+LIVE_CACHE_TTL = 12 * 3600
 _caches_since = time.time()
 
 
 @app.middleware("http")
-async def expire_snapshot_caches(request, call_next):
+async def expire_caches(request, call_next):
     global _caches_since
-    if datasource.MODE == "snapshot" and time.time() - _caches_since > SNAPSHOT_CACHE_TTL:
+    ttl = SNAPSHOT_CACHE_TTL if datasource.MODE == "snapshot" else LIVE_CACHE_TTL
+    if time.time() - _caches_since > ttl:
         clear_data_caches()
         _caches_since = time.time()
     return await call_next(request)
@@ -405,6 +398,30 @@ def refresh(user: dict = Depends(current_user)):
         _last_refresh = now
     return meta()
 
+
+def _valid_join_date(value: Optional[str]) -> Optional[str]:
+    """YYYYMM של חודש אמיתי שכבר התחיל. ריק = אין מועד הצטרפות."""
+    if not value:
+        return None
+    # עד יום קדימה: בישראל החודש מתחיל כמה שעות לפני השעון של השרת (UTC).
+    if (not re.fullmatch(r"(?:19|20)\d{2}(?:0[1-9]|1[0-2])", value)
+            or value > time.strftime("%Y%m", time.gmtime(time.time() + 86400))):
+        raise ValueError("חודש הצטרפות לא תקין")
+    return value
+
+
+def _join_date(product) -> Optional[str]:
+    """מועד ההצטרפות השמור, או None אם נשמר בעבר ערך לא תקין."""
+    try:
+        return _valid_join_date(product.join_date)
+    except ValueError:
+        return None
+
+
+JoinDate = Annotated[Optional[str], AfterValidator(_valid_join_date)]
+Nickname = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+
+
 def build_watchlist(uid: str) -> list:
     """בונה את רשימת המעקב של המשתמש (עם תשואות, ממוצע קטגוריה, מאז-הצטרפות)."""
     products = store.get_user_products(uid)
@@ -413,7 +430,7 @@ def build_watchlist(uid: str) -> list:
     # משיכת ההיסטוריות של כל הקופות במעקב במקביל (הדשבורד הראשי — להאיץ טעינה ראשונית).
     for ds in {p.dataset for p in products}:
         _prefetch_histories(ds, [p.fund_id for p in products if p.dataset == ds])
-        _prefetch_archive(ds, [p.fund_id for p in products if p.dataset == ds and _needs_archive(p.join_date)])
+        _prefetch_archive(ds, [p.fund_id for p in products if p.dataset == ds and _needs_archive(_join_date(p))])
 
     out = []
     for p in products:
@@ -423,11 +440,13 @@ def build_watchlist(uid: str) -> list:
         d = _fund_dict(q, p.dataset, owned, with_trailing=True)
         d["nickname"] = tracks.fix_sp500(p.nickname)  # כינויים שנשמרו עם השם המשובש
         d["product_id"] = p.id
-        d["joinDate"] = p.join_date  # YYYYMM או None
-        hist = _history_since(p.dataset, p.fund_id, p.join_date)
+        join_date = _join_date(p)
+        d["joinDate"] = join_date  # YYYYMM או None
+        hist = _history_since(p.dataset, p.fund_id, join_date)
         # מאוחר מ-joinDate כשהנתונים מתחילים אחרי ההצטרפות; הממשק מציין את זה.
-        d["sinceFrom"] = returns.measured_from(hist, p.join_date)
-        d["returnSinceJoin"] = returns.return_since(hist, d["sinceFrom"])
+        end = _latest(p.dataset)
+        d["sinceFrom"] = returns.measured_from(hist, join_date, end)
+        d["returnSinceJoin"] = returns.return_since(hist, d["sinceFrom"], end)
         group = _major_group(p.dataset, q, owned)
         ys = [x.yields.get("YEAR_TO_DATE_YIELD") for x in group]
         ys = [v for v in ys if v is not None]
@@ -459,8 +478,8 @@ def delete_account(user: dict = Depends(current_user)):
 class WatchItem(BaseModel):
     dataset: str
     fund_id: str
-    nickname: Optional[str] = None
-    join_date: Optional[str] = None  # YYYYMM
+    nickname: Optional[Nickname] = None
+    join_date: JoinDate = None  # YYYYMM
 
 
 @app.post("/api/watchlist")
@@ -470,13 +489,14 @@ def add_watch(item: WatchItem, user: dict = Depends(current_user)):
         if p.dataset == item.dataset and p.fund_id == item.fund_id:
             return {"ok": True, "already": True}
     q = _find_quote(item.dataset, item.fund_id)
-    nickname = item.nickname or (q.fund_name if q else item.fund_id)
-    store.add_product(uid, item.dataset, item.fund_id, nickname, item.join_date)
+    if q is None:
+        raise HTTPException(404, "הקופה לא נמצאה")
+    store.add_product(uid, item.dataset, item.fund_id, item.nickname or q.fund_name, item.join_date)
     return {"ok": True}
 
 
 class JoinDateItem(BaseModel):
-    join_date: Optional[str] = None  # YYYYMM או ריק לניקוי
+    join_date: JoinDate = None  # YYYYMM או ריק לניקוי
 
 
 @app.patch("/api/watchlist/{dataset}/{fund_id}/joindate")
@@ -500,7 +520,7 @@ def remove_watch(dataset: str, fund_id: str, user: dict = Depends(current_user))
 
 
 class RenameItem(BaseModel):
-    nickname: str
+    nickname: Nickname
 
 
 @app.patch("/api/watchlist/{dataset}/{fund_id}")
@@ -537,7 +557,8 @@ def category(dataset: str, fund_id: str, user: dict = Depends(current_user)):
     # מועד ההצטרפות של המשתמש לקופה הממוקדת — לחישוב תשואת כל מתחרה מאותו תאריך.
     fp = next((p for p in store.get_user_products(uid)
                if p.dataset == dataset and p.fund_id == fund_id), None)
-    join_date = fp.join_date if fp else None
+    join_date = _join_date(fp) if fp else None
+    end = _latest(dataset)  # כל הקופות נמדדות עד אותו חודש
 
     focused = _fund_dict(target, dataset, owned, with_trailing=True)
     peers = [_fund_dict(q, dataset, owned, with_trailing=True) for q in group]
@@ -547,10 +568,10 @@ def category(dataset: str, fund_id: str, user: dict = Depends(current_user)):
         if _needs_archive(join_date):
             _prefetch_archive(dataset, [target.fund_id] + [q.fund_id for q in group])
         hist = _history_since(dataset, target.fund_id, join_date)
-        since = returns.measured_from(hist, join_date)
-        focused["returns"]["sinceJoin"] = returns.return_since(hist, since)
+        since = returns.measured_from(hist, join_date, end)
+        focused["returns"]["sinceJoin"] = returns.return_since(hist, since, end)
         for pd, q in zip(peers, group):
-            pd["returns"]["sinceJoin"] = returns.return_since(_history_since(dataset, q.fund_id, since), since)
+            pd["returns"]["sinceJoin"] = returns.return_since(_history_since(dataset, q.fund_id, since), since, end)
     return {"focused": focused, "peers": peers, "joinDate": join_date, "sinceFrom": since}
 
 
@@ -565,6 +586,10 @@ def deepdive(dataset: str, fund_id: str, user: dict = Depends(current_user)):
     # משיכת ההיסטוריות של כל המתחרים במקביל (אחרת פנסיה חורגת מ-timeout ב-serverless).
     _prefetch_histories(dataset, [fund_id] + [q.fund_id for q in group])
 
+    # 12 חודשי הלוח האחרונים (לא 12 הרשומות האחרונות, שאצל קופה עם חור מגיעות רחוק יותר).
+    latest = _latest(dataset)
+    first = returns.months_back(latest, 11)
+
     # ממוצע קטגוריה חודשי: ממוצע MONTHLY_YIELD על פני כל הקבוצה, לכל חודש דיווח.
     per_month = defaultdict(list)
     for q in group:
@@ -572,21 +597,28 @@ def deepdive(dataset: str, fund_id: str, user: dict = Depends(current_user)):
             y = _to_float(rec.get("MONTHLY_YIELD"))
             if y is not None:
                 per_month[str(rec.get("REPORT_PERIOD"))].append(y)
-    cat_avg = {per: round(sum(v) / len(v), 2) for per, v in per_month.items() if v}
+    cat_avg = {per: sum(v) / len(v) for per, v in per_month.items() if v}
 
-    fund_recs = _history(dataset, fund_id)[-12:]
+    fund_recs = [r for r in _history(dataset, fund_id) if first <= str(r.get("REPORT_PERIOD")) <= latest]
     monthly = []
     for rec in reversed(fund_recs):
         per = str(rec.get("REPORT_PERIOD"))
+        y, avg = _to_float(rec.get("MONTHLY_YIELD")), cat_avg.get(per)
+        # לפי הממוצע המדויק ולא המעוגל. שוויון (למשל קופה יחידה בקבוצה) אינו ניצחון.
+        if y is None or avg is None:
+            result = None
+        elif abs(y - avg) < 1e-9:
+            result = "tie"
+        else:
+            result = "win" if y > avg else "lag"
         monthly.append({
             "month": _month_label(per),
-            "fundReturn": _to_float(rec.get("MONTHLY_YIELD")),
-            "catAvg": cat_avg.get(per),
+            "fundReturn": y,
+            "catAvg": round(avg, 2) if avg is not None else None,
+            "result": result,
         })
-    wins = sum(1 for m in monthly
-               if m["fundReturn"] is not None and m["catAvg"] is not None
-               and m["fundReturn"] >= m["catAvg"])
-    total = sum(1 for m in monthly if m["fundReturn"] is not None and m["catAvg"] is not None)
+    wins = sum(1 for m in monthly if m["result"] == "win")
+    total = sum(1 for m in monthly if m["result"])
 
     latest_rec = fund_recs[-1] if fund_recs else {}
 

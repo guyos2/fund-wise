@@ -14,6 +14,19 @@ create table if not exists public.user_products (
 
 create index if not exists user_products_user_id_idx on public.user_products(user_id);
 
+-- אותם כללים שהשרת אוכף: משתמש מחובר יכול לכתוב לטבלה גם ישירות, דרך ה-API של Supabase.
+-- unique מונע הוספה כפולה של אותה קופה. אם כבר יש כפילויות בטבלה, הפקודה תיכשל ולא תמחק דבר.
+create unique index if not exists user_products_unique_fund
+  on public.user_products(user_id, dataset, fund_id);
+
+alter table public.user_products drop constraint if exists user_products_valid;
+alter table public.user_products add constraint user_products_valid check (
+  dataset in ('gemel', 'pensia')
+  and fund_id ~ '^[0-9]{1,10}$'
+  and char_length(nickname) between 1 and 200
+  and (join_date is null or join_date ~ '^(19|20)[0-9]{2}(0[1-9]|1[0-2])$')
+);
+
 alter table public.user_products enable row level security;
 
 -- מדיניות: כל פעולה מותרת רק על שורות של המשתמש המחובר.

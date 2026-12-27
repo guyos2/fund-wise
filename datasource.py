@@ -96,7 +96,8 @@ def _row_to_ckan(row: dict) -> dict:
 
 
 def _paginate(build_query) -> List[dict]:
-    """PostgREST מחזיר עד 1000 שורות בבקשה — מדפדפים עם range עד שנגמר."""
+    """PostgREST מחזיר עד 1000 שורות בבקשה — מדפדפים עם range עד שנגמר.
+    build_query חייב למיין לפי מפתח ייחודי, אחרת שורות חוזרות או נעלמות בין עמודים."""
     out: List[dict] = []
     page, start = 1000, 0
     while True:
@@ -118,7 +119,7 @@ def _snap_latest_period(dataset: str) -> str:
 
 def _snap_period_records(dataset: str, period: str) -> List[dict]:
     rows = _paginate(lambda: _client().table("fund_monthly").select("*")
-                     .eq("dataset", dataset).eq("period", period))
+                     .eq("dataset", dataset).eq("period", period).order("fund_id"))
     return [_row_to_ckan(r) for r in rows]
 
 
@@ -137,7 +138,7 @@ def _snap_fund_histories(dataset: str, fund_ids: List[str]) -> Dict[str, List[di
     for i in range(0, len(ids), CH):
         chunk = ids[i:i + CH]
         rows = _paginate(lambda c=chunk: _client().table("fund_monthly").select("*")
-                         .eq("dataset", dataset).in_("fund_id", c).order("period"))
+                         .eq("dataset", dataset).in_("fund_id", c).order("fund_id").order("period"))
         for row in rows:
             rec = _row_to_ckan(row)
             result.setdefault(str(rec.get("FUND_ID")), []).append(rec)

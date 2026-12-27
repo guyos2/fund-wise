@@ -67,6 +67,27 @@ def test_row_to_ckan_feeds_to_quote_unchanged():
     assert q.peer_key == ("השתלמות", "מניות", "—")  # peer_keys של gemel
 
 
+def test_paged_queries_have_a_unique_order(monkeypatch):
+    """מיון לפי חודש בלבד החזיר בפועל שורות כפולות וחסרות בין עמודים."""
+    class Query:
+        def __init__(self):
+            self.eqs, self.orders = [], []
+        def table(self, _): return self
+        def select(self, _): return self
+        def eq(self, col, _): self.eqs.append(col); return self
+        def in_(self, col, _): return self
+        def order(self, col): self.orders.append(col); return self
+    seen = []
+    monkeypatch.setattr(datasource, "_client", Query)
+    monkeypatch.setattr(datasource, "_paginate", lambda build: seen.append(build()) or [])
+    datasource._snap_period_records("gemel", "202401")
+    datasource._snap_fund_history("gemel", "1")
+    datasource._snap_fund_histories("gemel", ["1", "2"])
+    assert len(seen) == 3
+    for q in seen:  # המפתח הראשי: dataset, fund_id, period
+        assert {"dataset", "fund_id", "period"} <= set(q.eqs) | set(q.orders)
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_") and callable(fn):
