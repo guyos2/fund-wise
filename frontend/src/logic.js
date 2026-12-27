@@ -3,9 +3,9 @@
 
 // סטטוס הקופה מול ממוצע הקטגוריה (12 חודשים אחרונים) — לוגיקה יחידה לכרטיסי ה-KPI, לסינון ולתגיות.
 export const STATUS = {
-  top: { label: 'מובילות', pill: 'bg-white text-slate-700 border-slate-300', dot: 'bg-[#5f8f7b]' },
-  avg: { label: 'בממוצע', pill: 'bg-white text-slate-700 border-slate-300', dot: 'bg-[#b08d57]' },
-  lag: { label: 'בפיגור', pill: 'bg-white text-slate-700 border-slate-300', dot: 'bg-[#bf5450]' },
+  top: { label: 'מובילות', pill: 'bg-white text-slate-700 border-slate-300', dot: 'bg-status-top' },
+  avg: { label: 'בממוצע', pill: 'bg-white text-slate-700 border-slate-300', dot: 'bg-status-avg' },
+  lag: { label: 'בפיגור', pill: 'bg-white text-slate-700 border-slate-300', dot: 'bg-status-lag' },
 };
 
 const round2 = (v) => Number(v.toFixed(2));
@@ -103,9 +103,9 @@ export function topFundId(funds, key) {
   return best && best.returns[key] != null ? best.id : null;
 }
 
-// צבע לפי הסימן: ירוק לחיובי, אדום לשלילי.
-export const signColor = (v) =>
-  (v == null ? 'text-slate-600' : v < 0 ? 'text-rose-700' : v > 0 ? 'text-emerald-700' : 'text-slate-700');
+// צבע לפי הפער מהממוצע בלבד. תשואה עצמה תמיד בצבע הטקסט: רק הפער אומר אם הקופה טובה מהאחרות.
+export const gapColor = (gap) =>
+  (gap == null ? 'text-slate-600' : gap < 0 ? 'text-status-lag' : gap > 0 ? 'text-status-top' : 'text-slate-700');
 
 // ---------- חודש הצטרפות ----------
 // קורא "2019-05" (בורר החודש) או "05/2019" (הקלדה בדפדפן בלי בורר) ומחזיר "201905".

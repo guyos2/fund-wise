@@ -1,16 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Loader2, MailCheck } from 'lucide-react';
+import { ArrowLeft, MailCheck } from 'lucide-react';
 import { supabase, EMAIL_LOGIN } from './supabase';
 import LogoMark from './LogoMark';
 import Wordmark from './Wordmark';
+import { Button, ErrorNotice } from './ui';
 
 // דף הכניסה. הצבעים, הכפתורים והכותרות תואמים לעמוד הבית (docs/index.html).
 
 const RESEND_WAIT = 60; // Supabase לא שולח קישור נוסף לאותה כתובת לפני שעברה דקה
 const REDIRECT = `${window.location.origin}/app`;
-const BTN = 'w-full inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-base font-extrabold transition cursor-pointer disabled:opacity-60 disabled:cursor-wait';
-const BTN_PRIMARY = `${BTN} bg-slate-900 text-amber-400 hover:bg-slate-800 shadow-[0_8px_20px_-8px_rgba(15,23,42,.5)]`;
-const BTN_GHOST = `${BTN} bg-white text-slate-900 border border-slate-200 hover:border-slate-300`;
 const LINK = 'font-semibold underline hover:text-slate-900 cursor-pointer disabled:no-underline disabled:cursor-default';
 
 function errorText(error) {
@@ -61,19 +59,19 @@ export default function Login({ linkError }) {
     <div className="min-h-screen bg-slate-100 text-slate-900 font-sans flex flex-col" dir="rtl">
       <header className="w-full max-w-[1040px] mx-auto px-5 py-[18px] flex items-center justify-between">
         <a href="/" className="tap flex items-center gap-2.5 text-lg font-extrabold">
-          <span className="w-9 h-9 rounded-[10px] bg-gradient-to-b from-slate-800 to-slate-900"><LogoMark /></span>
+          <span className="w-9 h-9 rounded-xl bg-gradient-to-b from-slate-800 to-slate-900"><LogoMark /></span>
           <span><Wordmark /></span>
         </a>
         <a href="/" className="tap inline-flex items-center text-sm font-semibold text-slate-700 hover:text-slate-900">לעמוד הבית ←</a>
       </header>
 
       <main className="flex-1 w-full max-w-[440px] mx-auto px-5 pt-8 sm:pt-14 pb-16">
-        <div className="bg-white border border-slate-200 rounded-[18px] p-6 sm:p-9 shadow-[0_24px_48px_-24px_rgba(15,23,42,.25)]">
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-9 shadow-[0_24px_48px_-24px_rgba(15,23,42,.25)]">
           {sentTo ? (
             <div role="status">
-              <span className="w-12 h-12 rounded-[14px] bg-slate-900 text-amber-400 grid place-items-center"><MailCheck className="w-6 h-6" /></span>
-              <h1 className="mt-5 text-[30px] leading-tight font-black tracking-tight">הקישור בדרך אליך</h1>
-              <p className="mt-3 text-[17px] leading-relaxed text-slate-700">
+              <span className="w-12 h-12 rounded-xl bg-slate-900 text-amber-400 grid place-items-center"><MailCheck className="w-6 h-6" /></span>
+              <h1 className="mt-5 text-3xl font-black">הקישור בדרך אליך</h1>
+              <p className="mt-3 text-lg leading-relaxed text-slate-700">
                 שלחנו קישור כניסה אל <bdi className="inline-block max-w-full font-bold text-slate-900 break-words">{sentTo}</bdi>. לחיצה עליו פותחת את התיק.
               </p>
               <p className="mt-6 pt-5 border-t border-slate-200 text-sm text-slate-600 leading-relaxed">
@@ -86,35 +84,35 @@ export default function Login({ linkError }) {
               </p>
             </div>
           ) : (<>
-            <h1 className="text-[34px] leading-tight font-black tracking-tight">כניסה לחשבון</h1>
-            {EMAIL_LOGIN && <p className="mt-2 text-[17px] leading-relaxed text-slate-700">בלי סיסמה.</p>}
+            <h1 className="text-4xl font-black">כניסה לחשבון</h1>
+            {EMAIL_LOGIN && <p className="mt-2 text-lg leading-relaxed text-slate-700">בלי סיסמה.</p>}
             {EMAIL_LOGIN && (<>
               <form onSubmit={sendLink} className="mt-7">
                 <label htmlFor="email" className="block text-sm font-bold text-slate-700 mb-1.5">כתובת מייל</label>
                 <input id="email" type="email" required autoComplete="email" dir="ltr" value={email}
                   onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com"
-                  className="field w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-left placeholder:text-slate-600" />
-                <button type="submit" disabled={busy} className={`${BTN_PRIMARY} mt-3`}>
-                  {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : <>שלחו לי קישור כניסה <ArrowLeft className="w-[18px] h-[18px]" /></>}
-                </button>
+                  className="field h-13 w-full rounded-xl border border-slate-300 bg-white px-4 text-base text-left placeholder:text-slate-600" />
+                <Button type="submit" size="lg" variant="primary" busy={busy} className="w-full mt-3">
+                  שלחו לי קישור כניסה {!busy && <ArrowLeft className="w-[18px] h-[18px]" />}
+                </Button>
               </form>
-              <div className="flex items-center gap-3 my-5 text-[13px] text-slate-600">
+              <div className="flex items-center gap-3 my-5 text-sm text-slate-600">
                 <span className="flex-1 h-px bg-slate-200" />או<span className="flex-1 h-px bg-slate-200" />
               </div>
             </>)}
-            <button type="button" onClick={google} className={EMAIL_LOGIN ? BTN_GHOST : `${BTN_GHOST} mt-7`}>
+            <Button size="lg" onClick={google} className={`w-full ${EMAIL_LOGIN ? '' : 'mt-7'}`}>
               <GoogleIcon /> כניסה עם Google
-            </button>
+            </Button>
           </>)}
-          {err && <p role="alert" className="mt-4 rounded-xl bg-rose-100 text-rose-700 text-sm font-semibold px-4 py-3">{err}</p>}
+          <ErrorNotice className="mt-4">{err}</ErrorNotice>
         </div>
 
-        <p className="mt-5 px-1 text-[13px] leading-relaxed text-slate-600">
+        <p className="mt-5 px-1 text-sm leading-relaxed text-slate-600">
           הכניסה לאתר מהווה אישור של{' '}
           <a href="/terms" className="underline hover:text-slate-900">תנאי השימוש</a> ושל{' '}
           <a href="/privacy" className="underline hover:text-slate-900">מדיניות הפרטיות</a>.
         </p>
-        <p className="mt-2 px-1 text-[13px] text-slate-600">
+        <p className="mt-2 px-1 text-sm text-slate-600">
           אפשר גם בלי חשבון: <a href="/#install" className="underline hover:text-slate-900">התקנה במחשב</a>
         </p>
       </main>

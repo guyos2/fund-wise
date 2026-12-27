@@ -13,10 +13,11 @@ import UpdateNotice from './UpdateNotice';
 import Dialog, { useDialog } from './Dialog';
 import LogoMark from './LogoMark';
 import Wordmark from './Wordmark';
+import { Button, CloseButton, ErrorNotice } from './ui';
 import {
   STATUS, fundStatus, computeKpiStats, filterWatchlist,
   TIMEFRAMES, TIMEFRAMES_STORAGE_KEY, parseTimeframes, toggleTimeframe, defaultSortKey, isDefaultTimeframes,
-  ymSlash, lateStart, sortByReturn, averageReturn, topFundId, signColor, parseMonth, sourceName,
+  ymSlash, lateStart, sortByReturn, averageReturn, topFundId, gapColor, parseMonth, sourceName,
 } from './logic';
 
 // העדפת תצוגה בלבד (אילו טווחים מוצגים) — נשמרת בדפדפן. localStorage עלול להיות חסום.
@@ -26,8 +27,9 @@ const readStoredTimeframes = () => {
 const SAVE_FAILED = 'השמירה נכשלה. אפשר לנסות שוב בעוד רגע.';
 const TYPE_FILTERS = ['הכל', 'קרן השתלמות', 'קופת גמל', 'גמל להשקעה', 'קרן פנסיה'];
 
+// פלוס רק לפער מהממוצע (withSign). מינוס אמיתי (U+2212): המקף של Heebo קצר מדי ליד ספרות.
 const pct = (v, withSign = false) =>
-  v === null || v === undefined ? '—' : `${withSign && v > 0 ? '+' : ''}${v.toFixed(2)}%`;
+  v === null || v === undefined ? '—' : `${withSign && v > 0 ? '+' : ''}${v.toFixed(2)}%`.replace('-', '\u2212');
 
 // "202512" <-> ערך של <input type="month"> שהוא "2025-12"
 const ymToInput = (d) => (d && d.length >= 6 ? `${d.slice(0, 4)}-${d.slice(4, 6)}` : '');
@@ -84,6 +86,9 @@ export default function App() {
   const [renaming, setRenaming] = useState(null); // {fund, value}
   const [removing, setRemoving] = useState(null); // fund
   const [rowBusy, setRowBusy] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false); // חלון מחיקת החשבון פתוח
+  // שמירה שנכשלה, ומוצגת ליד מה שלא נשמר: 'search', 'dialog' או המזהה של הקופה (חודש הצטרפות).
+  const [saveFailed, setSaveFailed] = useState(null);
 
   const refreshWatchlist = useCallback(async () => {
     setLoadingWatch(true);
@@ -119,13 +124,11 @@ export default function App() {
   }, [session, refreshWatchlist]);
 
   const deleteAccount = useCallback(async () => {
-    if (!window.confirm('למחוק את החשבון ואת כל הקופות שהוספת? אי אפשר לשחזר.')) return;
+    setRowBusy(true); setSaveFailed(null);
     try {
       await api.deleteAccount();
-    } catch {
-      window.alert('המחיקה נכשלה. אפשר לנסות שוב בעוד רגע.');
-      return;
-    }
+    } catch { setSaveFailed('dialog'); return; } finally { setRowBusy(false); }
+    setDeletingAccount(false);
     // scope local: המשתמש כבר לא קיים בשרת, צריך רק לנקות את הדפדפן
     await supabase.auth.signOut({ scope: 'local' });
   }, []);
@@ -237,39 +240,40 @@ export default function App() {
 
   const toggleOwnership = async (fund) => {
     if (togglingId) return; // לחיצה כפולה הייתה מוסיפה את הקופה פעמיים
-    setTogglingId(fund.id);
+    setTogglingId(fund.id); setSaveFailed(null);
     try {
       if (fund.isOwned) await api.removeFund(fund.dataset, fund.fund_id);
       else await api.addFund(fund.dataset, fund.fund_id, fund.name);
       await Promise.all([refreshWatchlist(), runSearch()]);
-    } catch { window.alert(SAVE_FAILED); } finally { setTogglingId(null); }
+    } catch { setSaveFailed('search'); } finally { setTogglingId(null); }
   };
 
   const setJoin = async (fund, ym) => {
+    setSaveFailed(null);
     try { await api.setJoinDate(fund.dataset, fund.fund_id, ym); }
-    catch { window.alert(SAVE_FAILED); return; }
+    catch { setSaveFailed(fund.id); return; }
     await refreshWatchlist();
   };
 
   const doRename = async () => {
     const name = (renaming?.value || '').trim();
     if (!name) return;
-    setRowBusy(true);
+    setRowBusy(true); setSaveFailed(null);
     try {
       await api.renameFund(renaming.fund.dataset, renaming.fund.fund_id, name);
       setRenaming(null);
       await refreshWatchlist();
-    } catch { window.alert(SAVE_FAILED); } finally { setRowBusy(false); }
+    } catch { setSaveFailed('dialog'); } finally { setRowBusy(false); }
   };
 
   const doRemove = async () => {
     if (!removing) return;
-    setRowBusy(true);
+    setRowBusy(true); setSaveFailed(null);
     try {
       await api.removeFund(removing.dataset, removing.fund_id);
       setRemoving(null);
       await refreshWatchlist();
-    } catch { window.alert(SAVE_FAILED); } finally { setRowBusy(false); }
+    } catch { setSaveFailed('dialog'); } finally { setRowBusy(false); }
   };
 
   const filteredWatch = filterWatchlist(watchlist, watchlistSearch, statusFilter);
@@ -277,7 +281,8 @@ export default function App() {
   const deepWinRate = deepDive?.winRate;
 
   const closePanel = () => setIsPanelOpen(false);
-  const closeSearch = () => setIsSearchModalOpen(false);
+  const closeSearch = () => { setIsSearchModalOpen(false); setSaveFailed(null); };
+  const closeRowDialog = () => { setRenaming(null); setRemoving(null); setDeletingAccount(false); setSaveFailed(null); };
   const panelRef = useDialog(isPanelOpen, closePanel);
 
   useEffect(() => { if (session) document.title = 'הקופות שלי · גמלע Wise'; }, [session]);
@@ -295,10 +300,10 @@ export default function App() {
       <header className="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-b from-slate-800 to-slate-900 shadow-sm"><LogoMark /></div>
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-b from-slate-800 to-slate-900"><LogoMark /></div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-lg font-bold text-slate-900 tracking-tight"><Wordmark /></h1>
+                <h1 className="text-lg font-extrabold text-slate-900"><Wordmark /></h1>
                 {LOCAL_MODE && <UpdateNotice />}
               </div>
               <p className="text-xs text-slate-600 hidden sm:block">השוואת קרנות השתלמות, גמל, גמל להשקעה ופנסיה</p>
@@ -321,13 +326,12 @@ export default function App() {
             </>)}
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
-            <button onClick={() => setIsSearchModalOpen(true)} aria-label="הוספת קופה"
-              className="tap inline-flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-amber-400 text-xs font-bold px-3 sm:px-3.5 py-2 rounded-lg shadow-sm transition cursor-pointer">
+            <Button variant="primary" onClick={() => setIsSearchModalOpen(true)} aria-label="הוספת קופה" className="max-sm:w-11 max-sm:px-0">
               <Plus className="w-4 h-4" /><span className="hidden sm:inline">הוספת קופה</span>
-            </button>
+            </Button>
             {!LOCAL_MODE && (<>
             <button onClick={() => supabase.auth.signOut()} title={`יציאה (${session.user?.email || ''})`} aria-label="יציאה"
-              className="tap inline-flex items-center justify-center w-9 h-9 border border-slate-200 text-slate-600 hover:text-rose-600 hover:border-rose-200 rounded-lg transition cursor-pointer">
+              className="inline-flex items-center justify-center w-11 h-11 border border-slate-200 text-slate-600 hover:text-status-lag hover:border-slate-300 rounded-lg transition cursor-pointer">
               <LogOut className="w-4 h-4" />
             </button>
             </>)}
@@ -384,7 +388,7 @@ export default function App() {
                 <Search className="absolute right-3 inset-y-0 my-auto h-3.5 w-3.5 text-slate-400" />
                 <input type="text" aria-label="סינון הקופות" placeholder="סינון לפי שם, קוד או סוג" value={watchlistSearch}
                   onChange={(e) => setWatchlistSearch(e.target.value)}
-                  className="field tap w-full pl-3 pr-8 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-800 placeholder-slate-600 transition" />
+                  className="field tap h-9 w-full pl-3 pr-8 bg-white border border-slate-300 rounded-lg text-sm max-md:text-base text-slate-800 placeholder-slate-600 transition" />
               </div>
             </div>
             )}
@@ -405,7 +409,7 @@ export default function App() {
               {filteredWatch.map((fund) => (
                 <FundCard key={fund.id} fund={fund} timeframes={activeTimeframes}
                   onCompare={() => openComparisonPanel(fund)} onDeep={() => openDeepDive(fund)}
-                  onSetJoin={(v) => setJoin(fund, v)}
+                  onSetJoin={(v) => setJoin(fund, v)} joinFailed={saveFailed === fund.id}
                   onRename={() => setRenaming({ fund, value: fund.nickname || fund.name })}
                   onRemove={() => setRemoving(fund)} />
               ))}
@@ -423,7 +427,7 @@ export default function App() {
                         מאז הצטרפות
                         <Info className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-600" />
                         <span role="tooltip"
-                          className="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 z-30 w-56 rounded-lg bg-slate-900 px-3 py-2 text-[11px] font-medium leading-relaxed text-slate-100 shadow-lg opacity-0 transition group-hover:opacity-100 group-focus:opacity-100">
+                          className="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 z-30 w-56 rounded-lg bg-slate-900 px-3 py-2 text-xs font-medium leading-relaxed text-slate-100 shadow-lg opacity-0 transition group-hover:opacity-100 group-focus:opacity-100">
                           אחרי הוספת חודש ההצטרפות אפשר לראות את התשואה מאז, ולהשוות אותה לקופות אחרות באותה תקופה.
                         </span>
                       </span>
@@ -442,24 +446,23 @@ export default function App() {
                         <span className="block text-xs font-normal text-slate-600">{fund.company} · קוד {fund.code}</span>
                       </td>
                       {activeTimeframes.map((tf) => (
-                        <td key={tf.key} className={`py-4 px-3 text-center font-mono text-xs ${tf.key === 'ytd' ? `font-bold ${signColor(fund.returns.ytd)}` : ''}`}>
-                          <span dir="ltr">{pct(fund.returns[tf.key], tf.key === 'ytd')}</span>
+                        <td key={tf.key} className="py-4 px-3 text-center tabular-nums text-sm text-slate-900">
+                          <span dir="ltr">{pct(fund.returns[tf.key])}</span>
                         </td>
                       ))}
                       <td className="py-4 px-3 text-center" onClick={(e) => e.stopPropagation()}>
                         <JoinMonth fund={fund} onSetJoin={(v) => setJoin(fund, v)} empty="הוספת חודש" />
                         {fund.joinDate && <div className="mt-1"><JoinReturn fund={fund} /></div>}
+                        {saveFailed === fund.id && <ErrorNotice className="mt-2 max-w-48 mx-auto">{SAVE_FAILED}</ErrorNotice>}
                       </td>
                       <td className="py-4 px-4 text-center" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-center gap-1.5">
-                          <button onClick={() => openComparisonPanel(fund)}
-                            className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-900 font-semibold transition cursor-pointer">
-                            <span>השוואה</span><BarChart3 className="w-3.5 h-3.5 text-amber-600" strokeWidth={2.25} />
-                          </button>
-                          <button onClick={() => openDeepDive(fund)}
-                            className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 font-semibold transition cursor-pointer">
-                            <span>פירוט</span><ScanSearch className="w-3.5 h-3.5 text-amber-600" strokeWidth={2.25} />
-                          </button>
+                          <Button size="sm" onClick={() => openComparisonPanel(fund)}>
+                            <BarChart3 className="w-4 h-4 text-amber-600" />השוואה
+                          </Button>
+                          <Button size="sm" onClick={() => openDeepDive(fund)}>
+                            <ScanSearch className="w-4 h-4 text-amber-600" />פירוט
+                          </Button>
                           <RowMenu align="left"
                             onRename={() => setRenaming({ fund, value: fund.nickname || fund.name })}
                             onRemove={() => setRemoving(fund)} />
@@ -475,7 +478,7 @@ export default function App() {
         </div>
 
         {/* MOBILE: discreet data-freshness */}
-        <p className="md:hidden text-center text-[11px] text-slate-600 pt-1">
+        <p className="md:hidden text-center text-xs text-slate-600 pt-1">
           הנתונים נכונים ל{gemelMeta?.periodLabel || '-—'} · מקור: גמל-נט ופנסיה-נט
         </p>
         {watchlist.length > 0 && <Disclaimer className="text-center" />}
@@ -486,7 +489,7 @@ export default function App() {
           <span>חשבון: <bdi>{session.user?.email}</bdi></span>
           <a href="/terms" className="tap-area underline hover:text-slate-800">תנאי שימוש</a>
           <a href="/privacy" className="tap-area underline hover:text-slate-800">מדיניות פרטיות</a>
-          <button onClick={deleteAccount} className="tap-area underline hover:text-rose-600 cursor-pointer">מחיקת חשבון</button>
+          <button onClick={() => setDeletingAccount(true)} className="tap-area underline hover:text-status-lag cursor-pointer">מחיקת חשבון</button>
         </footer>
       )}
 
@@ -505,10 +508,13 @@ export default function App() {
         style={{ left: 0, top: 0, bottom: 0, transform: isPanelOpen ? 'translateX(0)' : 'translateX(-100%)' }}
         className={`hidden md:flex fixed w-full lg:w-[88%] max-w-[1280px] bg-white border-l border-slate-200 z-50 flex-col outline-none transition-transform duration-300 ease-in-out ${isPanelOpen ? 'shadow-2xl' : ''}`}>
         {panelLoading || !focusedFund ? (
-          <div className="flex-1 flex items-center justify-center text-slate-400">
-            {panelError ? <RetryNote onRetry={() => openComparisonPanel(panelError)} onClose={closePanel} />
-              : isPanelOpen && <Loader2 className="w-7 h-7 animate-spin" />}
-          </div>
+          <>
+            <div className="p-5 flex justify-end"><CloseButton onClick={closePanel} /></div>
+            <div className="flex-1 flex items-center justify-center text-slate-400">
+              {panelError ? <RetryNote onRetry={() => openComparisonPanel(panelError)} />
+                : isPanelOpen && <Loader2 className="w-7 h-7 animate-spin" />}
+            </div>
+          </>
         ) : (
           <>
             <div className="p-5 border-b border-slate-200 bg-slate-50 flex items-start justify-between">
@@ -520,7 +526,7 @@ export default function App() {
                 <h2 className="text-xl font-extrabold text-slate-900 mt-1">{focusedFund.name}</h2>
                 <p className="text-xs text-slate-600">קוד {focusedFund.code}</p>
               </div>
-              <button onClick={closePanel} className="flex items-center gap-1 tap text-xs font-bold text-slate-600 hover:text-slate-900 bg-white border border-slate-200 px-3 py-1.5 rounded-lg shadow-sm transition cursor-pointer">סגירה</button>
+              <CloseButton onClick={closePanel} />
             </div>
 
             <div className="px-6 py-2.5 bg-blue-50/80 border-b border-blue-100 text-xs text-blue-900 flex items-center justify-between gap-2 flex-wrap">
@@ -532,7 +538,7 @@ export default function App() {
               )}
               <div className="ms-auto flex items-center gap-2">
               <TimeframePicker selected={visibleTf} onToggle={toggleTf} />
-              <span className="text-[11px] font-semibold text-blue-800 bg-white px-2.5 py-0.5 rounded border border-blue-200">
+              <span className="text-xs font-semibold text-blue-800 bg-white px-2.5 py-0.5 rounded-full border border-blue-200">
                 מיון לפי {compareTimeframes.find((t) => t.key === panelSortKey)?.label}, {panelSortDirection === 'desc' ? 'מהגבוה לנמוך' : 'מהנמוך לגבוה'}
               </span>
               </div>
@@ -568,10 +574,10 @@ export default function App() {
                           <td className="py-3.5 px-4">
                             <span className="font-bold text-slate-900">{fund.name.replace('S&P 500', 'S&P\u00a0500')}</span>
                             {isTop && <span title="מקום 1 בתקופה הזאת" className="mr-2">🥇</span>}
-                            {isUserFund && <span className="mr-2 inline-block whitespace-nowrap text-[10px] bg-blue-600 text-white font-bold px-1.5 py-0.5 rounded">הקופה שלי</span>}
+                            {isUserFund && <span className="mr-2 inline-block whitespace-nowrap text-xs bg-blue-600 text-white font-bold px-2 py-0.5 rounded-full whitespace-nowrap">הקופה שלי</span>}
                           </td>
                           {compareTimeframes.map((tf) => (
-                            <td key={tf.key} className={`py-3.5 px-3 text-center font-mono text-xs ${panelSortKey === tf.key ? 'bg-amber-50/50 font-bold text-slate-900' : ''}`}>
+                            <td key={tf.key} className={`py-3.5 px-3 text-center tabular-nums text-sm ${panelSortKey === tf.key ? 'bg-amber-50/50 font-bold text-slate-900' : ''}`}>
                               <span dir="ltr">{pct(fund.returns[tf.key])}</span>
                             </td>
                           ))}
@@ -584,7 +590,7 @@ export default function App() {
                         <span>ממוצע הקטגוריה</span>
                       </div></td>
                       {compareTimeframes.map((tf) => (
-                        <td key={tf.key} className="py-4 px-3 text-center font-mono text-xs font-black text-amber-900"><span dir="ltr">{pct(categoryAverages[tf.key])}</span></td>
+                        <td key={tf.key} className="py-4 px-3 text-center tabular-nums text-sm font-extrabold text-amber-900"><span dir="ltr">{pct(categoryAverages[tf.key])}</span></td>
                       ))}
                     </tr>
                   </tbody>
@@ -592,12 +598,9 @@ export default function App() {
               </div>
             </div>
 
-            <div className="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-4 text-xs text-slate-600">
-              <div>
-                <span>מקור: {sourceName(focusedFund.dataset)}, רשות שוק ההון</span>
-                <Disclaimer className="mt-0.5" />
-              </div>
-              <button onClick={closePanel} className="tap flex-shrink-0 text-slate-700 font-bold hover:underline cursor-pointer">חזרה לתיק</button>
+            <div className="p-4 border-t border-slate-200 bg-slate-50 text-xs text-slate-600">
+              <span>מקור: {sourceName(focusedFund.dataset)}, רשות שוק ההון</span>
+              <Disclaimer className="mt-0.5" />
             </div>
           </>
         )}
@@ -618,7 +621,7 @@ export default function App() {
                 <Search className="absolute right-3.5 inset-y-0 my-auto h-4 w-4 text-slate-400" />
                 <input type="text" data-autofocus aria-label="חיפוש קופה" value={addFundSearch} onChange={(e) => setAddFundSearch(e.target.value)}
                   placeholder="שם קופה, חברה או קוד"
-                  className="field tap w-full pl-4 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-600 focus:bg-white transition" />
+                  className="field h-11 w-full pl-4 pr-10 bg-slate-50 border border-slate-300 rounded-lg text-sm max-md:text-base text-slate-800 placeholder-slate-600 focus:bg-white transition" />
               </div>
               <div className="flex items-center gap-1.5 overflow-x-auto max-md:min-h-11 pb-1 max-md:pb-0 text-xs">
                 {TYPE_FILTERS.map((type) => (
@@ -627,31 +630,28 @@ export default function App() {
                 ))}
               </div>
             </div>
+            {saveFailed === 'search' && <ErrorNotice className="mx-5 mt-4">{SAVE_FAILED}</ErrorNotice>}
             <div className="flex-1 overflow-y-auto p-5 divide-y divide-slate-100">
               {searchLoading || searchDoneKey !== searchKey ? (
                 <div className="py-10 flex justify-center text-slate-400"><Loader2 className="w-6 h-6 animate-spin" /></div>
               ) : searchError ? (
                 <div className="py-10"><RetryNote onRetry={runSearch} /></div>
               ) : searchResults.length === 0 ? (
-                <div className="py-10 text-center text-xs text-slate-600">לא נמצאו קופות. אפשר לקצר את השם, או לחפש בכל הסוגים.</div>
+                <div className="py-10 text-center text-sm text-slate-600">לא נמצאו קופות. אפשר לקצר את השם, או לחפש בכל הסוגים.</div>
               ) : searchResults.map((fund) => (
                 <div key={fund.id} className="py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/50 px-2 rounded-lg transition">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="text-xs font-bold text-slate-900">{fund.name}</span>
-                      <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded border border-slate-200 flex-shrink-0">{fund.type}</span>
+                      <span className="text-sm font-bold text-slate-900">{fund.name}</span>
+                      <span className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full border border-slate-200 flex-shrink-0">{fund.type}</span>
                     </div>
-                    <div className="text-xs text-slate-600 mt-0.5">{fund.company} · {fund.category} · שנה: <strong dir="ltr" className={fund.returns.y1 == null ? 'text-slate-600' : fund.returns.y1 >= 0 ? 'text-emerald-700' : 'text-rose-700'}>{pct(fund.returns.y1, true)}</strong></div>
+                    <div className="text-xs text-slate-600 mt-0.5">{fund.company} · {fund.category} · שנה: <strong dir="ltr" className="tabular-nums text-slate-900">{pct(fund.returns.y1)}</strong></div>
                   </div>
-                  <button onClick={() => toggleOwnership(fund)} disabled={togglingId !== null}
-                    className={`tap disabled:opacity-60 inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-1.5 rounded-lg transition cursor-pointer flex-shrink-0 ${fund.isOwned ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200' : 'bg-slate-900 text-amber-400 hover:bg-slate-800'}`}>
-                    {fund.isOwned ? <><CheckCircle2 className="w-3.5 h-3.5" /><span>בתיק — הסרה</span></> : <><Plus className="w-3.5 h-3.5" /><span>הוספה לתיק</span></>}
-                  </button>
+                  <Button size="sm" variant={fund.isOwned ? 'secondary' : 'primary'} disabled={togglingId !== null} onClick={() => toggleOwnership(fund)} className="flex-shrink-0">
+                    {fund.isOwned ? <><CheckCircle2 className="w-4 h-4 text-status-top" />בתיק — הסרה</> : <><Plus className="w-4 h-4" />הוספה לתיק</>}
+                  </Button>
                 </div>
               ))}
-            </div>
-            <div className="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-end text-xs">
-              <button onClick={closeSearch} className="tap bg-white border border-slate-200 px-4 py-1.5 rounded-lg text-slate-700 font-bold hover:bg-slate-100 transition cursor-pointer">סגירה</button>
             </div>
         </Dialog>
       )}
@@ -677,12 +677,12 @@ export default function App() {
                   <div className="bg-blue-50/60 p-4 rounded-xl border border-blue-100">
                     <span className="text-xs font-semibold text-blue-800 block">חודשים מעל הממוצע</span>
                     <div className="mt-1"><span className="text-2xl font-extrabold text-blue-900">{deepWinRate?.wins} מתוך {deepWinRate?.total}</span></div>
-                    <p className="text-[11px] text-blue-800 mt-1">ב-12 החודשים האחרונים</p>
+                    <p className="text-xs text-blue-800 mt-1">ב-12 החודשים האחרונים</p>
                   </div>
                   <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
                     <span className="text-xs font-semibold text-slate-600 block">מדד שארפ</span>
                     <div className="mt-1"><span className="text-2xl font-extrabold text-slate-900">{deepDive.sharpeRatio ?? '—'}</span></div>
-                    <p className="text-[11px] text-slate-600 mt-1">תשואה ביחס לסיכון</p>
+                    <p className="text-xs text-slate-600 mt-1">תשואה ביחס לסיכון</p>
                   </div>
                   <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
                     <span className="text-xs font-semibold text-slate-600 block">דמי ניהול ממוצעים</span>
@@ -711,12 +711,12 @@ export default function App() {
                         const result = MONTH_RESULT[m.result] || MONTH_RESULT.none;
                         return (
                           <tr key={m.month} className={result.row}>
-                            <td className="py-2.5 px-4 font-mono text-xs text-slate-600">{m.month}</td>
-                            <td className="py-2.5 px-3 text-center font-mono text-xs font-bold text-slate-900"><span dir="ltr">{pct(m.fundReturn)}</span></td>
-                            <td className="py-2.5 px-3 text-center font-mono text-xs text-slate-600"><span dir="ltr">{pct(m.catAvg)}</span></td>
-                            <td className={`py-2.5 px-3 text-center font-mono text-xs font-bold ${result.text}`}><span dir="ltr">{pct(diff, true)}</span></td>
+                            <td className="py-2.5 px-4 tabular-nums text-sm text-slate-600">{m.month}</td>
+                            <td className="py-2.5 px-3 text-center tabular-nums text-sm font-bold text-slate-900"><span dir="ltr">{pct(m.fundReturn)}</span></td>
+                            <td className="py-2.5 px-3 text-center tabular-nums text-sm text-slate-600"><span dir="ltr">{pct(m.catAvg)}</span></td>
+                            <td className={`py-2.5 px-3 text-center tabular-nums text-sm font-bold ${result.text}`}><span dir="ltr">{pct(diff, true)}</span></td>
                             <td className="py-2.5 px-4 text-center hidden sm:table-cell">
-                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${result.pill}`}>{result.label}</span>
+                              <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${result.pill}`}>{result.label}</span>
                             </td>
                           </tr>
                         );
@@ -731,54 +731,55 @@ export default function App() {
 
       {/* RENAME MODAL */}
       {renaming && (
-        <Dialog label="עריכת שם הקופה" onClose={() => setRenaming(null)} className="max-w-sm p-5">
+        <Dialog label="עריכת שם הקופה" onClose={closeRowDialog} className="max-w-sm p-5">
           <form onSubmit={(e) => { e.preventDefault(); doRename(); }}>
-            <div className="flex items-center gap-2 mb-1">
-              <Pencil className="w-4 h-4 text-slate-600" />
-              <h3 className="text-sm font-bold text-slate-900">עריכת שם הקופה</h3>
-            </div>
-            <p className="text-[11px] text-slate-600 mb-3 truncate">{renaming.fund.name} · קוד {renaming.fund.code}</p>
+            <DialogTitle icon={<Pencil className="w-4 h-4 text-slate-600" />}>עריכת שם הקופה</DialogTitle>
+            <p className="text-xs text-slate-600 mt-1 mb-3">{renaming.fund.name} · קוד {renaming.fund.code}</p>
             <input data-autofocus aria-label="שם הקופה" value={renaming.value}
               onChange={(e) => setRenaming({ ...renaming, value: e.target.value })}
-              className="field tap w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm" />
+              className="field h-11 w-full border border-slate-300 rounded-lg px-3 text-sm max-md:text-base" />
+            {saveFailed === 'dialog' && <ErrorNotice className="mt-3">{SAVE_FAILED}</ErrorNotice>}
             <div className="flex gap-2 mt-4">
-              <button type="submit" disabled={rowBusy || !renaming.value.trim()}
-                className="tap flex-1 bg-slate-900 text-amber-400 rounded-lg py-2.5 text-sm font-bold hover:bg-slate-800 transition cursor-pointer disabled:opacity-60">
-                {rowBusy ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : 'שמירה'}
-              </button>
-              <button type="button" onClick={() => setRenaming(null)}
-                className="tap px-4 border border-slate-200 rounded-lg text-sm font-bold text-slate-600 hover:bg-slate-50 transition cursor-pointer">ביטול</button>
+              <Button type="submit" variant="primary" busy={rowBusy} disabled={!renaming.value.trim()} className="flex-1">שמירה</Button>
+              <Button onClick={closeRowDialog}>ביטול</Button>
             </div>
           </form>
         </Dialog>
       )}
 
-      {/* REMOVE CONFIRM */}
       {removing && (
-        <Dialog label="הסרת קופה מהתיק" onClose={() => setRemoving(null)} className="max-w-sm p-5">
-            <div className="flex items-center gap-2 mb-1">
-              <Trash2 className="w-4 h-4 text-rose-700" />
-              <h3 className="text-sm font-bold text-slate-900">הסרת קופה מהתיק</h3>
-            </div>
-            <p className="text-xs text-slate-600 mt-2">להסיר את <strong className="text-slate-800">{removing.nickname || removing.name}</strong> מהמעקב? ניתן להוסיף אותה שוב בכל עת.</p>
-            <div className="flex gap-2 mt-4">
-              <button onClick={doRemove} disabled={rowBusy}
-                className="tap flex-1 bg-rose-600 text-white rounded-lg py-2.5 text-sm font-bold hover:bg-rose-700 transition cursor-pointer disabled:opacity-60">
-                {rowBusy ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : 'הסרה'}
-              </button>
-              <button onClick={() => setRemoving(null)}
-                className="tap px-4 border border-slate-200 rounded-lg text-sm font-bold text-slate-600 hover:bg-slate-50 transition cursor-pointer">ביטול</button>
-            </div>
-        </Dialog>
+        <ConfirmDialog title="הסרת קופה מהתיק" action="הסרה" busy={rowBusy} onConfirm={doRemove} onClose={closeRowDialog}
+          error={saveFailed === 'dialog' && SAVE_FAILED}>
+          להסיר את <strong className="text-slate-900">{removing.nickname || removing.name}</strong> מהמעקב? ניתן להוסיף אותה שוב בכל עת.
+        </ConfirmDialog>
+      )}
+
+      {deletingAccount && (
+        <ConfirmDialog title="מחיקת חשבון" action="מחיקת החשבון" busy={rowBusy} onConfirm={deleteAccount} onClose={closeRowDialog}
+          error={saveFailed === 'dialog' && 'המחיקה נכשלה. אפשר לנסות שוב בעוד רגע.'}>
+          למחוק את החשבון ואת כל הקופות שהוספת? אי אפשר לשחזר.
+        </ConfirmDialog>
       )}
     </div>
   );
 }
 
-function CloseButton({ onClick, className = '' }) {
+function DialogTitle({ icon, children }) {
+  return <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">{icon}{children}</h3>;
+}
+
+// אישור לפעולה שמוחקת משהו.
+function ConfirmDialog({ title, action, busy, error, onConfirm, onClose, children }) {
   return (
-    <button onClick={onClick} aria-label="סגירה"
-      className={`tap inline-flex items-center justify-center flex-shrink-0 w-9 h-9 text-slate-600 hover:text-slate-900 rounded-lg transition cursor-pointer ${className}`}><X className="w-5 h-5" /></button>
+    <Dialog label={title} onClose={onClose} className="max-w-sm p-5">
+      <DialogTitle icon={<Trash2 className="w-4 h-4 text-status-lag" />}>{title}</DialogTitle>
+      <p className="text-sm text-slate-600 mt-2">{children}</p>
+      <ErrorNotice className="mt-3">{error}</ErrorNotice>
+      <div className="flex gap-2 mt-4">
+        <Button variant="danger" busy={busy} onClick={onConfirm} className="flex-1">{action}</Button>
+        <Button onClick={onClose}>ביטול</Button>
+      </div>
+    </Dialog>
   );
 }
 
@@ -798,7 +799,7 @@ function RowMenu({ onRename, onRemove }) {
   return (
     <div className="inline-block" onClick={stop}>
       <button ref={btnRef} onClick={toggle} title="אפשרויות" aria-label="אפשרויות" aria-haspopup="dialog" aria-expanded={!!pos}
-        className="tap inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-600 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer">
+        className="tap inline-flex items-center justify-center w-9 h-9 rounded-lg text-slate-600 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer">
         <MoreVertical className="w-4 h-4" />
       </button>
       {pos && (
@@ -808,12 +809,12 @@ function RowMenu({ onRename, onRemove }) {
             className="fixed z-[56] w-36 bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden py-1 outline-none"
             style={{ top: pos.top, left: pos.left }}>
             <button data-autofocus onClick={(e) => { stop(e); setPos(null); onRename(); }}
-              className="tap w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer">
-              <Pencil className="w-3.5 h-3.5" /> עריכת שם
+              className="tap w-full h-9 flex items-center gap-2 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer">
+              <Pencil className="w-4 h-4" /> עריכת שם
             </button>
             <button onClick={(e) => { stop(e); setPos(null); onRemove(); }}
-              className="tap w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 transition cursor-pointer">
-              <Trash2 className="w-3.5 h-3.5" /> הסרה מהתיק
+              className="tap w-full h-9 flex items-center gap-2 px-3 text-sm font-semibold text-status-lag hover:bg-status-lag-soft/50 transition cursor-pointer">
+              <Trash2 className="w-4 h-4" /> הסרה מהתיק
             </button>
           </div>
         </>
@@ -835,11 +836,11 @@ function TimeframePicker({ selected, onToggle }) {
   return (
     <div className="inline-block flex-shrink-0">
       <button ref={btnRef} onClick={toggle} aria-haspopup="dialog" aria-expanded={!!pos} title="בחירת טווחי זמן להשוואה"
-        className={`tap inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border transition cursor-pointer ${
+        className={`tap h-9 inline-flex items-center gap-1.5 text-sm font-semibold px-3 rounded-lg border transition cursor-pointer ${
           pos ? 'bg-slate-100 border-slate-300 text-slate-900' : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'}`}>
-        <SlidersHorizontal className="w-3.5 h-3.5" />
+        <SlidersHorizontal className="w-4 h-4" />
         <span>טווחים</span>
-        {!isDefaultTimeframes(selected) && <span className="text-[10px] font-bold bg-slate-900 text-amber-400 rounded-full px-1.5">{selected.length}</span>}
+        {!isDefaultTimeframes(selected) && <span className="text-xs font-bold bg-slate-900 text-amber-400 rounded-full px-1.5">{selected.length}</span>}
       </button>
       {pos && createPortal(
         <>
@@ -847,15 +848,15 @@ function TimeframePicker({ selected, onToggle }) {
           <div ref={boxRef} role="dialog" aria-label="טווחים להשוואה" tabIndex={-1}
             className="fixed z-[56] w-48 bg-white border border-slate-200 rounded-xl shadow-lg py-2 outline-none"
             style={{ top: pos.top, left: pos.left }} dir="rtl">
-            <div className="px-3 pb-1.5 text-[11px] font-bold text-slate-600">טווחים להשוואה</div>
+            <div className="px-3 pb-1.5 text-xs font-bold text-slate-600">טווחים להשוואה</div>
             {TIMEFRAMES.map((t) => {
               const on = selected.includes(t.key);
               const last = on && selected.length === 1;
               return (
                 <label key={t.key} title={last ? 'צריך להשאיר לפחות טווח אחד' : undefined}
-                  className={`tap flex items-center gap-2 px-3 py-1.5 text-xs text-slate-700 ${last ? 'opacity-60 cursor-not-allowed' : 'hover:bg-slate-50 cursor-pointer'}`}>
+                  className={`tap flex items-center gap-2 px-3 py-1.5 text-sm text-slate-700 ${last ? 'opacity-60 cursor-not-allowed' : 'hover:bg-slate-50 cursor-pointer'}`}>
                   <input type="checkbox" checked={on} disabled={last} onChange={() => onToggle(t.key)}
-                    className="accent-slate-900 w-3.5 h-3.5" />
+                    className="accent-slate-900 w-4 h-4" />
                   {t.label}
                 </label>
               );
@@ -888,7 +889,7 @@ function JoinMonth({ fund, onSetJoin, prefix, empty }) {
           aria-invalid={text.trim() !== '' && parseMonth(text) === null}
           onChange={(e) => setDraft(e.target.value)} onBlur={commit}
           onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
-          className="field tap w-20 px-1.5 py-1 text-center font-semibold text-slate-800 border border-slate-200 rounded aria-[invalid=true]:border-rose-400" />
+          className="field tap h-9 w-24 px-1.5 text-center font-semibold text-slate-800 text-sm max-md:text-base border border-slate-300 rounded-lg aria-[invalid=true]:border-status-lag" />
       </label>
     );
   }
@@ -900,7 +901,7 @@ function JoinMonth({ fund, onSetJoin, prefix, empty }) {
   };
   const openPicker = (e) => { try { e.currentTarget.showPicker?.(); } catch { /* הבורר נפתח גם לבד */ } };
   return (
-    <span className="relative inline-flex items-center gap-1 text-xs text-slate-600 whitespace-nowrap rounded focus-within:outline-2 focus-within:outline-offset-4 focus-within:outline-slate-900">
+    <span className="relative inline-flex items-center gap-1 text-xs text-slate-600 whitespace-nowrap rounded-lg focus-within:outline-2 focus-within:outline-offset-4 focus-within:outline-slate-900">
       {fund.joinDate ? <>{prefix}<span className="font-semibold text-slate-800">{ymLabel(fund.joinDate)}</span></> : empty}
       <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
       <input type="month" aria-label="חודש הצטרפות" value={draft ?? ymToInput(fund.joinDate)} max={thisMonth()}
@@ -915,10 +916,10 @@ function JoinReturn({ fund }) {
   const late = lateStart(fund.joinDate, fund.sinceFrom);
   return (
     <span className="inline-block text-center">
-      <span dir="ltr" className={`font-mono text-xs font-bold ${v == null ? 'text-slate-600' : v >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>{pct(v, true)}</span>
+      <span dir="ltr" className={`tabular-nums text-sm font-bold ${v == null ? 'text-slate-600' : 'text-slate-900'}`}>{pct(v)}</span>
       {late && (
         <span title="אין נתונים רציפים לקופה לפני החודש הזה, ולכן זו לא התשואה המלאה מאז ההצטרפות"
-          className="block text-[10px] text-slate-600 whitespace-nowrap">רק מאז {ymSlash(late)}</span>
+          className="block text-xs text-slate-600 whitespace-nowrap">רק מאז {ymSlash(late)}</span>
       )}
     </span>
   );
@@ -926,20 +927,17 @@ function JoinReturn({ fund }) {
 
 // תוצאת חודש בפירוט מול ממוצע הקטגוריה (מחושבת בשרת). none = חסר נתון, ואין מה להשוות.
 const MONTH_RESULT = {
-  win: { label: 'מעל הממוצע', row: 'bg-emerald-50/40', text: 'text-emerald-700', pill: 'bg-emerald-100 text-emerald-700' },
-  lag: { label: 'מתחת לממוצע', row: 'bg-rose-50/30', text: 'text-rose-700', pill: 'bg-rose-100 text-rose-700' },
+  win: { label: 'מעל הממוצע', row: 'bg-status-top-soft/25', text: 'text-status-top', pill: 'bg-status-top-soft text-status-top' },
+  lag: { label: 'מתחת לממוצע', row: 'bg-status-lag-soft/25', text: 'text-status-lag', pill: 'bg-status-lag-soft text-status-lag' },
   tie: { label: 'שווה לממוצע', row: '', text: 'text-slate-700', pill: 'bg-slate-100 text-slate-600' },
   none: { label: 'אין נתון', row: '', text: 'text-slate-600', pill: 'bg-slate-100 text-slate-600' },
 };
 
-function RetryNote({ onRetry, onClose }) {
+function RetryNote({ onRetry }) {
   return (
     <div role="alert" className="text-center text-sm text-slate-600">
       <p>הטעינה נכשלה. ייתכן שיש תקלה זמנית במקור הנתונים או בחיבור.</p>
-      <div className="mt-4 flex justify-center gap-2">
-        <button onClick={onRetry} className="tap bg-slate-900 text-amber-400 font-bold px-5 py-2.5 rounded-lg hover:bg-slate-800 transition cursor-pointer">ניסיון נוסף</button>
-        {onClose && <button onClick={onClose} className="tap px-4 border border-slate-200 rounded-lg font-bold text-slate-600 hover:bg-slate-50 transition cursor-pointer">סגירה</button>}
-      </div>
+      <Button variant="primary" onClick={onRetry} className="mt-4">ניסיון נוסף</Button>
     </div>
   );
 }
@@ -963,7 +961,7 @@ function NoMatches({ status, search, onClear }) {
       <p>{status && !search ? NO_MATCHES[status] : <>
         אף קופה בתיק לא מתאימה לחיפוש <bdi className="font-semibold text-slate-900">{search}</bdi>{status && ` בין הקופות ${STATUS[status].label}`}.
       </>}</p>
-      <button onClick={onClear} className="tap mt-5 px-5 py-2.5 border border-slate-200 rounded-lg font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer">הצגת כל הקופות</button>
+      <Button onClick={onClear} className="mt-5">הצגת כל הקופות</Button>
     </div>
   );
 }
@@ -977,14 +975,14 @@ const NO_MATCHES = {
 function LoadError({ hasData, onRetry }) {
   return (
     <div role="alert" className={hasData
-      ? 'px-4 py-2.5 bg-rose-50 border-b border-rose-100 text-xs text-rose-800 flex flex-wrap items-center justify-between gap-2'
+      ? 'px-4 py-2.5 bg-status-lag-soft text-sm text-status-lag flex flex-wrap items-center justify-between gap-2'
       : 'px-6 py-12 text-center text-sm text-slate-600'}>
       <p>{hasData ? 'העדכון נכשל. מוצגים הנתונים מהטעינה הקודמת.' : (
         <><strong className="block mb-1 text-base text-slate-900">לא הצלחנו לטעון את התיק</strong>הקופות שלך שמורות. ייתכן שיש תקלה זמנית במקור הנתונים או בחיבור.</>
       )}</p>
-      <button onClick={onRetry} className={hasData
-        ? 'tap-area font-bold underline cursor-pointer'
-        : 'tap mt-5 bg-slate-900 text-amber-400 font-bold px-5 py-2.5 rounded-lg hover:bg-slate-800 transition cursor-pointer'}>ניסיון נוסף</button>
+      {hasData
+        ? <button onClick={onRetry} className="tap-area font-bold underline cursor-pointer">ניסיון נוסף</button>
+        : <Button variant="primary" onClick={onRetry} className="mt-5">ניסיון נוסף</Button>}
     </div>
   );
 }
@@ -999,35 +997,35 @@ function JoinRow({ fund, onSetJoin }) {
   );
 }
 
-function FundCard({ fund, timeframes, onCompare, onDeep, onSetJoin, onRename, onRemove }) {
+function FundCard({ fund, timeframes, onCompare, onDeep, onSetJoin, joinFailed, onRename, onRemove }) {
   return (
     <div className="p-4 bg-white border-y border-slate-200 last:border-b-0 active:bg-slate-50 transition" onClick={onCompare}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="font-bold text-slate-900 text-sm">{fund.nickname || fund.name}<NoDataTag fund={fund} /></div>
-          <div className="text-[11px] text-slate-600 mt-0.5 truncate">{fund.company} · קוד {fund.code}</div>
+          <div className="text-xs text-slate-600 mt-0.5 truncate">{fund.company} · קוד {fund.code}</div>
         </div>
         <div className="flex items-center gap-1 flex-shrink-0">
-          <span className="text-[10px] font-semibold text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full">{fund.type}</span>
+          <span className="text-xs font-semibold text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full">{fund.type}</span>
           <RowMenu align="left" onRename={onRename} onRemove={onRemove} />
         </div>
       </div>
       <div className="grid grid-cols-3 gap-2 mt-3">
         {timeframes.map((tf) => {
           const v = fund.returns[tf.key];
-          const isYtd = tf.key === 'ytd';
           return (
             <div key={tf.key} className="bg-slate-50 rounded-lg px-2 py-1.5 text-center">
-              <div className="text-[10px] text-slate-600 font-medium">{tf.label}</div>
-              <div dir="ltr" className={`font-mono text-xs font-bold ${v == null ? 'text-slate-600' : isYtd ? signColor(v) : v < 0 ? 'text-rose-700' : 'text-slate-800'}`}>{pct(v, isYtd)}</div>
+              <div className="text-xs text-slate-600 font-medium">{tf.label}</div>
+              <div dir="ltr" className={`tabular-nums text-sm font-bold ${v == null ? 'text-slate-600' : 'text-slate-900'}`}>{pct(v)}</div>
             </div>
           );
         })}
       </div>
       <JoinRow fund={fund} onSetJoin={onSetJoin} />
+      {joinFailed && <ErrorNotice className="mt-2">{SAVE_FAILED}</ErrorNotice>}
       <div className="flex gap-2 mt-3" onClick={(e) => e.stopPropagation()}>
-        <button onClick={onCompare} className="flex-1 inline-flex items-center justify-center gap-1 text-xs font-bold min-h-11 rounded-lg bg-slate-900 text-amber-400 active:bg-slate-800 cursor-pointer"><BarChart3 className="w-3.5 h-3.5" strokeWidth={2.25} />השוואה</button>
-        <button onClick={onDeep} className="flex-1 inline-flex items-center justify-center gap-1 text-xs font-bold min-h-11 rounded-lg border border-slate-200 bg-white text-slate-700 active:bg-slate-50 cursor-pointer"><ScanSearch className="w-3.5 h-3.5 text-amber-600" strokeWidth={2.25} />פירוט</button>
+        <Button variant="primary" onClick={onCompare} className="flex-1"><BarChart3 className="w-4 h-4" />השוואה</Button>
+        <Button onClick={onDeep} className="flex-1"><ScanSearch className="w-4 h-4 text-amber-600" />פירוט</Button>
       </div>
     </div>
   );
@@ -1045,12 +1043,12 @@ function MobileCompareSheet({ focusedFund, peers, loading, onRetry, timeframes, 
         <div className="min-w-0">
           {focusedFund ? (
             <>
-              <div className="text-[11px] text-slate-600 truncate">{focusedFund.category} · {peerCount} קופות</div>
+              <div className="text-xs text-slate-600 truncate">{focusedFund.category} · {peerCount} קופות</div>
               <h2 className="text-base font-extrabold text-slate-900 truncate">{focusedFund.name}</h2>
             </>
           ) : <div className="h-8" />}
         </div>
-        <CloseButton onClick={onClose} className="bg-slate-100 border border-slate-200 active:bg-slate-200" />
+        <CloseButton onClick={onClose} />
       </div>
 
       <div className="bg-white border-b border-slate-200 ps-3 py-2 flex items-center gap-2 flex-shrink-0">
@@ -1073,12 +1071,12 @@ function MobileCompareSheet({ focusedFund, peers, loading, onRetry, timeframes, 
         <div className="flex-1 overflow-y-auto p-3 space-y-2">
           <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 flex items-center justify-between">
             <span className="text-xs font-bold text-amber-900">ממוצע הקטגוריה · {tf?.label}</span>
-            <span dir="ltr" className="font-mono text-sm font-black text-amber-900">{pct(averages[sortKey])}</span>
+            <span dir="ltr" className="tabular-nums text-sm font-extrabold text-amber-900">{pct(averages[sortKey])}</span>
           </div>
           {peers.map((fund, i) => (
             <PeerCard key={fund.id} fund={fund} rank={i + 1} isTop={fund.id === topId} sortKey={sortKey} avg={averages[sortKey]} />
           ))}
-          <p className="text-center text-[11px] text-slate-600 pt-2">מקור: {sourceName(focusedFund.dataset)}, רשות שוק ההון</p>
+          <p className="text-center text-xs text-slate-600 pt-2">מקור: {sourceName(focusedFund.dataset)}, רשות שוק ההון</p>
           <Disclaimer className="text-center pb-2" />
         </div>
       )}
@@ -1095,15 +1093,15 @@ function PeerCard({ fund, rank, isTop, sortKey, avg }) {
       <div className="flex items-center gap-2.5 min-w-0">
         <div className="w-7 flex-shrink-0 text-center">{isTop ? <span className="text-lg">🥇</span> : <span className="text-sm font-bold text-slate-600">{rank}</span>}</div>
         <div className="min-w-0">
-          <div className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
-            <span className="line-clamp-2">{fund.name.replace('S&P 500', 'S&P\u00a0500')}</span>
-            {mine && <span className="text-[9px] bg-blue-600 text-white font-bold px-1.5 py-0.5 rounded flex-shrink-0">הקופה שלי</span>}
+          <div className="font-bold text-slate-900 text-sm flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+            <span>{fund.name.replace('S&P 500', 'S&P\u00a0500')}</span>
+            {mine && <span className="text-xs bg-blue-600 text-white font-bold px-2 py-0.5 rounded-full whitespace-nowrap flex-shrink-0">הקופה שלי</span>}
           </div>
         </div>
       </div>
       <div className="text-left flex-shrink-0">
-        <div className={`font-mono text-base font-black ${v == null ? 'text-slate-600' : v < 0 ? 'text-rose-700' : 'text-slate-900'}`}><span dir="ltr">{pct(v)}</span></div>
-        {gap != null && <div className={`text-[11px] font-bold ${gap >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}><span dir="ltr">{pct(gap, true)}</span> מהממוצע</div>}
+        <div className={`tabular-nums text-base font-extrabold ${v == null ? 'text-slate-600' : 'text-slate-900'}`}><span dir="ltr">{pct(v)}</span></div>
+        {gap != null && <div className={`text-xs font-bold ${gapColor(gap)}`}><span dir="ltr">{pct(gap, true)}</span> מהממוצע</div>}
       </div>
     </div>
   );
@@ -1133,12 +1131,11 @@ function EmptyWelcome({ onAdd }) {
           </li>
         ))}
       </ol>
-      <button onClick={onAdd}
-        className="tap mt-8 inline-flex items-center gap-1.5 bg-slate-900 text-amber-400 text-sm font-bold px-5 py-2.5 rounded-lg shadow-sm hover:bg-slate-800 transition cursor-pointer">
+      <Button variant="primary" onClick={onAdd} className="mt-8">
         <Plus className="w-4 h-4" /><span>הוספת קופה ראשונה</span>
-      </button>
+      </Button>
       {LOCAL_MODE && (
-        <p className="mt-4 text-[11px] text-slate-600">הנתונים הרשמיים מגמל-נט ופנסיה-נט. התיק נשמר רק במחשב שלך.</p>
+        <p className="mt-4 text-xs text-slate-600">הנתונים הרשמיים מגמל-נט ופנסיה-נט. התיק נשמר רק במחשב שלך.</p>
       )}
     </div>
   );
@@ -1152,11 +1149,11 @@ const innerIcon = (d, weight = 1) => ({ className, strokeWidth }) => (
 const CheckMark = innerIcon('m9 12 2 2 4-4');
 const AlertMark = innerIcon('M12 8.4v4.2M12 15.4h.01', 1.4);
 
-// מעל הממוצע, סביבו או מתחתיו. גוונים מאופקים בכוונה, בלי רקע.
+// מעל הממוצע, סביבו או מתחתיו. אותם צבעי מצב כמו בפירוט ובעמוד הבית, בלי רקע.
 const KPI_ICONS = {
-  top: [TrendingUp, 'text-[#5f8f7b]'],
-  avg: [CheckMark, 'text-[#b08d57]'],
-  lag: [AlertMark, 'text-[#bf5450]'],
+  top: [TrendingUp, 'text-status-top'],
+  avg: [CheckMark, 'text-status-avg'],
+  lag: [AlertMark, 'text-status-lag'],
 };
 
 function KpiCard({ status, value, title, note, active, onClick }) {
@@ -1166,11 +1163,11 @@ function KpiCard({ status, value, title, note, active, onClick }) {
       className={`w-full bg-white p-3 md:p-4 rounded-xl border shadow-sm flex items-center justify-center md:justify-between text-center md:text-right transition cursor-pointer ${active ? 'border-slate-900 ring-1 ring-slate-900' : 'border-slate-200 hover:border-slate-300'}`}>
       <div>
         <span className="text-xs font-medium text-slate-600 block">{title}</span>
-        <span className="mt-1 text-2xl font-bold text-slate-900 block">{value}</span>
+        <span className="mt-1 text-2xl font-extrabold text-slate-900 block">{value}</span>
         {/* בנייד רק הכותרת והמספר, כדי שהקופה הראשונה תיראה בלי גלילה */}
         <span className="sr-only md:not-sr-only">
-          <span className="block text-[11px] text-slate-600 mt-1">{note}</span>
-          <span className={`block text-[10px] font-semibold mt-1 ${active ? 'text-slate-900' : 'text-slate-600'}`}>
+          <span className="block text-xs text-slate-600 mt-1">{note}</span>
+          <span className={`block text-xs font-semibold mt-1 ${active ? 'text-slate-900' : 'text-slate-600'}`}>
             {active ? 'הצגת כל הקופות' : 'סינון הרשימה'}
           </span>
         </span>
