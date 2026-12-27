@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   fundStatus, computeKpiStats, filterWatchlist,
   TIMEFRAMES, DEFAULT_TIMEFRAMES, parseTimeframes, toggleTimeframe, defaultSortKey,
+  ymSlash, lateStart,
 } from './logic';
 
 const fund = (over = {}) => ({
@@ -106,4 +107,14 @@ describe('timeframes', () => {
     expect(defaultSortKey(null, ['m1', 'ytd'])).toBe('ytd');
     expect(defaultSortKey(null, ['y3', 'y5'])).toBe('y3');
   });
+});
+
+describe('lateStart', () => {
+  it('מחזיר את תחילת המדידה רק כשהיא מאוחרת מההצטרפות', () => {
+    expect(lateStart('201901', '202401')).toBe('202401');
+    expect(lateStart('202501', '202501')).toBe(null);
+    expect(lateStart('201901', null)).toBe(null);
+    expect(lateStart(null, null)).toBe(null);
+  });
+  it('ymSlash', () => { expect(ymSlash('202401')).toBe('01/2024'); });
 });

@@ -51,6 +51,36 @@ def test_trailing_return_missing_month_treated_as_zero():
     assert r == 10.0
 
 
+def test_since_join_covers_join_month():
+    recs = _recs([1.0, 2.0, 3.0])
+    assert returns.measured_from(recs, "202402") == "202402"
+    assert returns.return_since(recs, "202402") == 5.06
+
+
+def test_since_join_before_data_starts():
+    recs = _recs([1.0, 2.0, 3.0])
+    assert returns.measured_from(recs, "201901") == "202401"
+    assert returns.return_since(recs, "201901") is None  # לא מציגים תשואה חלקית כמלאה
+    assert returns.return_since(recs, "202401") == 6.11
+
+
+def test_covered_from_skips_unreported_start_and_gaps():
+    assert returns.covered_from(_recs([None, None, 1.0, 1.0])) == "202403"
+    assert returns.covered_from(_recs([1.0] * 14)) == "202401"  # מעבר שנה הוא רצף
+    gap = _recs([1.0] * 5)
+    del gap[1]
+    assert returns.covered_from(gap) == "202403"
+    assert returns.covered_from(_recs([1.0, None])) is None
+    assert returns.covered_from([]) is None
+
+
+def test_since_join_without_data():
+    recs = _recs([1.0, 2.0])
+    assert returns.return_since(recs, returns.measured_from(recs, "202405")) is None  # עוד לא פורסם
+    assert returns.measured_from(recs, None) is None
+    assert returns.return_since([], returns.measured_from([], "202401")) is None
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_") and callable(fn):

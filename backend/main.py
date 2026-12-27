@@ -10,11 +10,12 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 from typing import Optional
+from urllib.parse import urlsplit
 
 import requests
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 # טעינת backend/.env לפני ייבוא config (שקורא STORAGE_BACKEND בזמן import).
@@ -35,10 +36,8 @@ from storage import get_storage
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "")
 SUPABASE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
 
+# בלי CORS: הממשק תמיד מוגש מאותה כתובת כמו ה-API (Vercel, start.py, או ה-proxy של Vite).
 app = FastAPI(title="Funds Tracker API")
-app.add_middleware(
-    CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"],
-)
 
 if config.AUTH_MODE not in ("local", "supabase"):
     raise RuntimeError(f"AUTH_MODE לא מוכר: {config.AUTH_MODE!r} (local / supabase)")
@@ -48,6 +47,28 @@ if config.AUTH_MODE == "local" and (config.STORAGE_BACKEND != "local" or os.envi
     raise RuntimeError("AUTH_MODE=local מותר רק עם STORAGE_BACKEND=local ובהרצה מקומית")
 
 store = get_storage()
+
+# ---------- הגנה על מצב local ----------
+# אין התחברות, ולכן כל אתר שפתוח בדפדפן היה יכול לפנות ל-127.0.0.1 ולשנות את התיק.
+# Origin זר = בקשה מאתר אחר. Host זר = DNS rebinding (דומיין של תוקף שמצביע ל-127.0.0.1).
+_LOOPBACK = {"127.0.0.1", "localhost", "::1"}
+
+
+def _is_loopback(url: str) -> bool:
+    try:
+        return urlsplit(url).hostname in _LOOPBACK
+    except ValueError:
+        return False
+
+
+@app.middleware("http")
+async def local_requests_only(request, call_next):
+    if config.AUTH_MODE == "local":
+        origin = request.headers.get("origin")
+        if (not _is_loopback("//" + request.headers.get("host", ""))
+                or (origin is not None and not _is_loopback(origin))):
+            return JSONResponse({"detail": "הגישה מותרת רק מהאפליקציה במחשב הזה"}, status_code=403)
+    return await call_next(request)
 
 
 # ---------- אימות: וידוא ה-JWT מול Supabase וחילוץ המשתמש המחובר ----------
@@ -141,6 +162,14 @@ def _rolling_year(dataset: str) -> dict:
 # cache של היסטוריות (מפתח: (dataset, fund_id)). dict ידני ולא lru_cache, כדי
 # ש-_prefetch_histories יוכל לזרוע אותו משאילתה מרוכזת אחת.
 _hist_cache: dict = {}
+# משיכה שנכשלה לא נשמרת כהיסטוריה ריקה, אבל גם לא מנסים שוב מיד: כל ניסיון יכול לקחת
+# עשרות שניות, ובקשה אחת צריכה את אותה היסטוריה כמה פעמים.
+HIST_RETRY_AFTER = 60  # שניות
+_hist_failed: dict = {}  # (dataset, fund_id) -> מתי מותר לנסות שוב
+
+
+def _history_failed(key) -> bool:
+    return _hist_failed.get(key, 0.0) > time.time()
 
 
 def _history(dataset: str, fund_id: str):
@@ -149,18 +178,21 @@ def _history(dataset: str, fund_id: str):
     key = (dataset, fund_id)
     recs = _hist_cache.get(key)
     if recs is None:
+        if _history_failed(key):
+            return []
         try:
-            recs = datasource.fund_history(dataset, fund_id)
+            recs = _hist_cache[key] = datasource.fund_history(dataset, fund_id)
         except Exception:
-            recs = []
-        _hist_cache[key] = recs
+            _hist_failed[key] = time.time() + HIST_RETRY_AFTER
+            return []
     return recs
 
 
 def _prefetch_histories(dataset: str, fund_ids):
     """מחמם את ה-cache של ההיסטוריות. ב-snapshot זו שאילתה מרוכזת אחת (IN) לכל הקבוצה —
     הופך 138 round-trips (פנסיה) ל-~1. ב-live נופל חזרה למשיכה מקבילית per-fund."""
-    missing = [f for f in dict.fromkeys(fund_ids) if (dataset, f) not in _hist_cache]
+    missing = [f for f in dict.fromkeys(fund_ids)
+               if (dataset, f) not in _hist_cache and not _history_failed((dataset, f))]
     if not missing:
         return
     try:
@@ -168,7 +200,10 @@ def _prefetch_histories(dataset: str, fund_ids):
     except Exception:
         batch = {}
     for f in missing:
-        _hist_cache[(dataset, f)] = batch.get(f, [])
+        if f in batch:
+            _hist_cache[(dataset, f)] = batch[f]
+        else:
+            _hist_failed[(dataset, f)] = time.time() + HIST_RETRY_AFTER
 
 
 def _to_float(v):
@@ -325,6 +360,7 @@ def clear_data_caches() -> None:
     _period_quotes.cache_clear()
     _rolling_year.cache_clear()
     _hist_cache.clear()
+    _hist_failed.clear()
 
 
 @app.post("/api/refresh")
@@ -356,7 +392,10 @@ def build_watchlist(uid: str) -> list:
         d["nickname"] = tracks.fix_sp500(p.nickname)  # כינויים שנשמרו עם השם המשובש
         d["product_id"] = p.id
         d["joinDate"] = p.join_date  # YYYYMM או None
-        d["returnSinceJoin"] = returns.return_since(_history(p.dataset, p.fund_id), p.join_date)
+        hist = _history(p.dataset, p.fund_id)
+        # מאוחר מ-joinDate כשהנתונים מתחילים אחרי ההצטרפות; הממשק מציין את זה.
+        d["sinceFrom"] = returns.measured_from(hist, p.join_date)
+        d["returnSinceJoin"] = returns.return_since(hist, d["sinceFrom"])
         group = _major_group(p.dataset, q, owned)
         ys = [x.yields.get("YEAR_TO_DATE_YIELD") for x in group]
         ys = [v for v in ys if v is not None]
@@ -470,11 +509,13 @@ def category(dataset: str, fund_id: str, user: dict = Depends(current_user)):
 
     focused = _fund_dict(target, dataset, owned, with_trailing=True)
     peers = [_fund_dict(q, dataset, owned, with_trailing=True) for q in group]
+    # כולם נמדדים מאותו חודש: מתחרה שאין לו נתונים לכל התקופה מקבל None, ולא תשואה חלקית.
+    since = returns.measured_from(_history(dataset, target.fund_id), join_date)
     if join_date:
-        focused["returns"]["sinceJoin"] = returns.return_since(_history(dataset, target.fund_id), join_date)
+        focused["returns"]["sinceJoin"] = returns.return_since(_history(dataset, target.fund_id), since)
         for pd, q in zip(peers, group):
-            pd["returns"]["sinceJoin"] = returns.return_since(_history(dataset, q.fund_id), join_date)
-    return {"focused": focused, "peers": peers, "joinDate": join_date}
+            pd["returns"]["sinceJoin"] = returns.return_since(_history(dataset, q.fund_id), since)
+    return {"focused": focused, "peers": peers, "joinDate": join_date, "sinceFrom": since}
 
 
 @app.get("/api/deepdive/{dataset}/{fund_id}")

@@ -84,5 +84,5 @@ def test_endpoint_only_for_local_install(github, monkeypatch, mode, version, sho
     github["data"] = _release("v1.1.0")
     monkeypatch.setattr(m.config, "AUTH_MODE", mode)
     monkeypatch.setattr(m, "_app_version", lambda: version)
-    out = TestClient(m.app).get("/api/update").json()
+    out = TestClient(m.app, base_url="http://127.0.0.1:8765").get("/api/update").json()
     assert out == {"version": version, "update": {"version": "1.1.0", "notes": ["חדש"]} if shown else None}

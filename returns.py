@@ -29,19 +29,46 @@ def index_series(records: List[dict], base: float = 100.0) -> List[Tuple[str, fl
     return series
 
 
-def return_since(records: List[dict], from_period: str) -> Optional[float]:
-    """תשואה מצטברת (%) מתחילת חודש ההצטרפות (from_period, YYYYMM) ועד החודש האחרון.
+def _next_period(period: str) -> str:
+    y, m = int(period[:4]), int(period[4:6])
+    return f"{y + 1}01" if m == 12 else f"{y}{m + 1:02d}"
 
-    כוללת את תשואת חודש ההצטרפות עצמו והלאה. None אם אין חודשים מתאימים.
+
+def covered_from(records: List[dict]) -> Optional[str]:
+    """החודש (YYYYMM) שממנו יש תשואה מדווחת ברצף עד החודש האחרון. None אם אין.
+
+    המקור הציבורי מתחיל ב-01/2024, קופה חדשה מופיעה בו לפני שיש לה תשואה, ולמעט קופות
+    חסר חודש באמצע. לפני החודש הזה אין על מה לבסס תשואה מצטברת.
     """
-    if not from_period:
+    start = None
+    for period, y in reversed(_monthly_yields(records)):
+        if y is None or (start is not None and _next_period(period) != start):
+            break
+        start = period
+    return start
+
+
+def measured_from(records: List[dict], join_date: Optional[str]) -> Optional[str]:
+    """מאיזה חודש אפשר למדוד את "מאז הצטרפות": חודש ההצטרפות, או תחילת הנתונים אם היא מאוחרת ממנו."""
+    start = covered_from(records)
+    return max(str(join_date), start) if join_date and start else None
+
+
+def return_since(records: List[dict], from_period: Optional[str]) -> Optional[float]:
+    """תשואה מצטברת (%) מתחילת from_period (YYYYMM, כולל) ועד החודש האחרון.
+
+    None אם הנתונים לא מכסים את כל התקופה: תשואה חלקית הייתה נראית כמו תשואה מלאה.
+    """
+    start = covered_from(records)
+    if not from_period or start is None or str(from_period) < start:
         return None
-    factor, found = 1.0, False
-    for period, y in _monthly_yields(records):
-        if str(period) >= str(from_period):
-            found = True
-            factor *= 1 + (y or 0.0) / 100
-    return round((factor - 1) * 100, 2) if found else None
+    ys = [y for period, y in _monthly_yields(records) if period >= str(from_period)]
+    if not ys:
+        return None
+    factor = 1.0
+    for y in ys:
+        factor *= 1 + y / 100
+    return round((factor - 1) * 100, 2)
 
 
 def trailing_return(records: List[dict], months: int) -> Optional[float]:

@@ -22,7 +22,7 @@ import json, sys
 sys.path.insert(0, '.')
 from fastapi.testclient import TestClient
 from backend.main import app
-c = TestClient(app)
+c = TestClient(app, base_url="http://127.0.0.1:8765")
 idx = c.get('/')
 h = c.get('/api/health')
 print(json.dumps({'idx': idx.status_code, 'body': idx.text, 'health': h.json(),
