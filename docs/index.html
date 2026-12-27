@@ -21,7 +21,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800;900&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --ink: #0f172a; --ink-2: #334155; --muted: #64748b; --line: #e2e8f0;
+      --ink: #0f172a; --ink-2: #334155; --muted: #475569; --line: #e2e8f0;
       --bg: #f1f5f9; --card: #ffffff; --amber: #fbbf24; --amber-ink: #78350f;
       --green: #047857; --green-bg: #d1fae5; --yellow: #b45309; --yellow-bg: #fef3c7;
       --red: #be123c; --red-bg: #ffe4e6;
@@ -73,7 +73,7 @@
     .top { background: var(--green-bg); color: var(--green); }
     .avg { background: var(--yellow-bg); color: var(--yellow); }
     .lag { background: var(--red-bg); color: var(--red); }
-    .demo-f { font-size: 11px; color: #94a3b8; text-align: center; padding-top: 8px; }
+    .demo-f { font-size: 11px; color: var(--muted); text-align: center; padding-top: 8px; }
 
     /* cost of the wrong fund */
     .cost { background: var(--card); border: 1px solid var(--line); border-radius: 24px; padding: 40px;
@@ -151,6 +151,13 @@
       .stats { grid-template-columns: 1fr; }
       .cost { padding: 28px 20px; border-radius: 18px; }
       .install { padding: 28px 20px; border-radius: 18px; }
+    }
+    /* שטח לחיצה של 44px לפחות, בנייד ובמסכי מגע */
+    @media (max-width: 767px), (pointer: coarse) {
+      .logo, .gh { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; }
+      .gh { justify-content: center; }
+      .tab, .copy { min-height: 44px; }
+      .copy { top: 6px; right: 6px; }
     }
     @media (max-width: 520px) {
       .grid { grid-template-columns: 1fr; }
