@@ -20,3 +20,12 @@ body { margin: 0; }
 @utility field {
   &:focus { outline: none; border-color: var(--color-slate-900); box-shadow: 0 0 0 2px var(--color-amber-400); }
 }
+
+/* הניקוד הזהוב בשם האפליקציה (Wordmark.jsx, וגם ב-docs/index.html): פתח מתחת ל-ג, קמץ מתחת ל-ל.
+   ב-Heebo קו הבסיס נמצא 1.05em מראש השורה, והניקוד מתחיל 0.1em מתחתיו. */
+.nq { position: relative; }
+.nq::after, .nq-kamatz::before {
+  content: ""; position: absolute; left: 50%; background: #fbbf24; border-radius: .05em; pointer-events: none;
+}
+.nq::after { top: 1.15em; width: .38em; height: .14em; margin-left: -.19em; }
+.nq-kamatz::before { top: 1.2em; width: .14em; height: .2em; margin-left: -.07em; }

@@ -12,6 +12,7 @@ import Login from './Login';
 import UpdateNotice from './UpdateNotice';
 import Dialog, { useDialog } from './Dialog';
 import LogoMark from './LogoMark';
+import Wordmark from './Wordmark';
 import {
   STATUS, fundStatus, computeKpiStats, filterWatchlist,
   TIMEFRAMES, TIMEFRAMES_STORAGE_KEY, parseTimeframes, toggleTimeframe, defaultSortKey, isDefaultTimeframes,
@@ -297,7 +298,7 @@ export default function App() {
             <div className="w-9 h-9 rounded-xl bg-gradient-to-b from-slate-800 to-slate-900 shadow-sm"><LogoMark /></div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-lg font-bold text-slate-900 tracking-tight">גמלע Wise</h1>
+                <h1 className="text-lg font-bold text-slate-900 tracking-tight"><Wordmark /></h1>
                 {LOCAL_MODE && <UpdateNotice />}
               </div>
               <p className="text-xs text-slate-600 hidden sm:block">השוואת קרנות השתלמות, גמל, גמל להשקעה ופנסיה</p>
