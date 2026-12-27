@@ -681,7 +681,6 @@ export default function App() {
                   <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
                     <span className="text-xs font-semibold text-slate-500 block">דמי ניהול ממוצעים</span>
                     <div className="mt-1"><span className="text-2xl font-extrabold text-slate-900">{deepDive.avgMgmtFee}</span></div>
-                    <p className="text-[11px] text-slate-400 mt-1">חשיפת מניות {deepDive.exposures?.stocks} • חו"ל {deepDive.exposures?.foreign}</p>
                   </div>
                 </div>
 
@@ -943,7 +942,7 @@ function NoDataTag({ fund }) {
 
 // גילוי נאות, מתחת לכל מסך שמשווה תשואות.
 function Disclaimer({ className = '' }) {
-  return <p className={`text-xs text-slate-600 ${className}`}>גמלע Wise מציג מידע ואינו ייעוץ השקעות. תשואת עבר אינה מבטיחה תשואה עתידית.</p>;
+  return <p className={`text-xs text-slate-600 ${className}`}>גמלע Wise מציג מידע ואינו ייעוץ השקעות. תשואת עבר אינה מבטיחה תשואה עתידית. עשויות להיות סטיות בנתונים ויש להסתמך על כלים רשמיים של רשות שוק ההון.</p>;
 }
 
 // הטעינה נכשלה. עם תיק שכבר מוצג זו רק שורה מעליו.

@@ -620,20 +620,9 @@ def deepdive(dataset: str, fund_id: str, user: dict = Depends(current_user)):
     wins = sum(1 for m in monthly if m["result"] == "win")
     total = sum(1 for m in monthly if m["result"])
 
-    latest_rec = fund_recs[-1] if fund_recs else {}
-
-    def _exp(field):
-        v = _to_float(latest_rec.get(field))
-        return f"{v:.1f}%" if v is not None and 0 <= v <= 100 else "—"
-
     d = _fund_dict(target, dataset, owned, with_trailing=True)
     d["monthlyHistory"] = monthly
     d["winRate"] = {"wins": wins, "total": total}
-    d["exposures"] = {
-        "stocks": _exp("STOCK_MARKET_EXPOSURE"),
-        "foreign": _exp("FOREIGN_EXPOSURE"),
-        "fx": _exp("FOREIGN_CURRENCY_EXPOSURE"),
-    }
     return d
 
 
