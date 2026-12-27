@@ -28,7 +28,7 @@ import cma_api
 import config
 import datasource  # FIELD_MAP, NUMERIC_CKAN — אותו מיפוי שהקורא משתמש בו
 
-START_PERIOD = "202401"  # ה-resource של data.gov.il מתחיל ב-2024
+START_PERIOD = config.DATA_START
 RECHECK_MONTHS = 2       # חודשים שכבר נשמרו ונמשכים שוב, לתיקונים בדיעבד
 _BATCH = 500             # upsert בקבוצות
 

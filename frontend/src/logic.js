@@ -81,8 +81,8 @@ export function toggleTimeframe(selected, key) {
 // "202401" -> "01/2024"
 export const ymSlash = (d) => `${d.slice(4, 6)}/${d.slice(0, 4)}`;
 
-// החודש שממנו נמדדת בפועל התשואה "מאז הצטרפות", אם הוא מאוחר מההצטרפות (הנתונים
-// הציבוריים מתחילים ב-2024). null כשהמדידה מתחילה בהצטרפות עצמה.
+// החודש שממנו נמדדת בפועל התשואה "מאז הצטרפות", אם הוא מאוחר מההצטרפות (חסרים לקופה
+// נתונים קודמים). null כשהמדידה מתחילה בהצטרפות עצמה.
 export const lateStart = (joinDate, sinceFrom) =>
   (joinDate && sinceFrom && sinceFrom > joinDate ? sinceFrom : null);
 

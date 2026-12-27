@@ -78,6 +78,7 @@ def main_mod(monkeypatch):
     monkeypatch.setattr(main.datasource, "fund_history", lambda ds, fid: list(HIST.get((ds, fid), [])))
     monkeypatch.setattr(main.datasource, "fund_histories",
                         lambda ds, ids: {f: list(HIST.get((ds, f), [])) for f in ids})
+    monkeypatch.setattr(main.cma_api, "fetch_archive", lambda ds, ids: {f: [] for f in ids})
     monkeypatch.setattr(main.datasource, "data_updated_at", lambda ds: datetime.datetime(2024, 4, 1))
     monkeypatch.setattr(main, "store", FakeStore())
     main._latest.cache_clear()
@@ -85,6 +86,7 @@ def main_mod(monkeypatch):
     main._rolling_year.cache_clear()
     main._hist_cache.clear()
     main._hist_failed.clear()
+    main._archive_cache.clear()
     yield main
     main.app.dependency_overrides.clear()
     main._latest.cache_clear()
@@ -92,6 +94,7 @@ def main_mod(monkeypatch):
     main._rolling_year.cache_clear()
     main._hist_cache.clear()
     main._hist_failed.clear()
+    main._archive_cache.clear()
 
 
 @pytest.fixture
@@ -293,6 +296,62 @@ def test_join_before_data_is_reported_from_first_month(client, main_mod, monkeyp
     assert body["sinceFrom"] == "202401"
     got = {p["fund_id"]: p["returns"]["sinceJoin"] for p in body["peers"]}
     assert got == {"100": 7.17, "200": 3.03, "300": None}  # אין תשואה חלקית בהשוואה
+
+
+def _archive(first, last, monthly):
+    return [{"REPORT_PERIOD": y * 100 + m, "MONTHLY_YIELD": monthly}
+            for y in range(first, last + 1) for m in range(1, 13)]
+
+
+def test_old_join_uses_the_archive(client, main_mod, monkeypatch):
+    main_mod.store._p[0].join_date = "202301"
+    calls = []
+
+    def fetch_archive(ds, ids):
+        calls.append(list(ids))
+        full = {"100": _archive(2022, 2023, 1.0), "200": _archive(2023, 2023, 0.0)}
+        return {f: full.get(f, []) for f in ids}
+    monkeypatch.setattr(main_mod.cma_api, "fetch_archive", fetch_archive)
+    f = client.get("/api/watchlist").json()[0]
+    assert f["sinceFrom"] == "202301"
+    assert f["returnSinceJoin"] == 20.76  # 1.01^12 של 2023, כפול 7.17% של 2024
+    body = client.get("/api/category/gemel/100").json()
+    got = {p["fund_id"]: p["returns"]["sinceJoin"] for p in body["peers"]}
+    assert got == {"100": 20.76, "200": 3.03, "300": None}  # 300 נפתחה ב-2024
+    assert body["focused"]["returns"]["m4"] is None  # הארכיון לא משפיע על שאר הטווחים
+    client.get("/api/category/gemel/100")
+    assert calls == [["100"], ["200", "300"]]  # כל קופה נמשכת פעם אחת
+
+
+def test_recent_join_does_not_read_the_archive(client, main_mod, monkeypatch):
+    def fail(ds, ids):
+        raise AssertionError("אין צורך בארכיון")
+    monkeypatch.setattr(main_mod.cma_api, "fetch_archive", fail)
+    client.get("/api/watchlist")
+    client.get("/api/category/gemel/100")
+    assert not main_mod._hist_failed
+
+
+def test_archive_failure_falls_back_to_recent_data(client, main_mod, monkeypatch):
+    main_mod.store._p[0].join_date = "202301"
+    calls = []
+
+    def fail(ds, ids):
+        calls.append(ids)
+        raise RuntimeError("down")
+    monkeypatch.setattr(main_mod.cma_api, "fetch_archive", fail)
+    for _ in range(2):
+        f = client.get("/api/watchlist").json()[0]
+        assert (f["sinceFrom"], f["returnSinceJoin"]) == ("202401", 7.17)
+    assert len(calls) == 1  # לא מנסים שוב מיד
+
+
+def test_archive_alone_is_not_shown_as_a_current_return(client, main_mod, monkeypatch):
+    main_mod.store._p[0].join_date = "202301"
+    monkeypatch.setattr(main_mod.cma_api, "fetch_archive",
+                        lambda ds, ids: {f: _archive(2023, 2023, 1.0) for f in ids})
+    monkeypatch.setattr(main_mod.datasource, "fund_histories", lambda ds, ids: {})  # השוטף נכשל
+    assert client.get("/api/watchlist").json()[0]["returnSinceJoin"] is None
 
 
 # ------------------------------------------------------------- refresh ----

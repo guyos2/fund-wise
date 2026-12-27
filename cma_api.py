@@ -5,7 +5,7 @@ dataset-aware: מקבל "gemel"/"pensia" ומשתמש ב-resource המתאים �
 """
 import time
 from datetime import datetime
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 import requests
 
@@ -23,7 +23,8 @@ def _resource_id(dataset: str) -> str:
 
 
 def _ckan_search(resource_id: str, *, filters: Optional[dict] = None,
-                 limit: int = 100, offset: int = 0, sort: Optional[str] = None) -> dict:
+                 limit: int = 100, offset: int = 0, sort: Optional[str] = None,
+                 fields: Optional[str] = None) -> dict:
     """קריאה בודדת ל-datastore_search. מחזיר את אובייקט result.
 
     עם retry+backoff על שגיאות חולפות (data.gov.il מגביל תחת עומס של בקשות מקבילות).
@@ -34,6 +35,8 @@ def _ckan_search(resource_id: str, *, filters: Optional[dict] = None,
         params["filters"] = json.dumps(filters, ensure_ascii=False)
     if sort:
         params["sort"] = sort
+    if fields:
+        params["fields"] = fields
     last_exc = None
     for attempt in range(_RETRIES):
         try:
@@ -125,6 +128,29 @@ def fetch_fund_history(dataset: str, fund_id: str) -> List[dict]:
         offset += page
     records.sort(key=lambda r: str(r.get("REPORT_PERIOD")))
     return records
+
+
+def fetch_archive(dataset: str, fund_ids: List[str]) -> Dict[str, List[dict]]:
+    """התשואות החודשיות שלפני config.DATA_START, לקבוצת קופות: {fund_id: רשומות}.
+
+    בקשה אחת לכל קובץ (ולא לכל קופה), ורק השדות שנחוצים לתשואה מצטברת. קופה שלא הייתה
+    קיימת אז מקבלת רשימה ריקה. אם אחד הקבצים לא נקרא נזרקת שגיאה, ולא מוחזר חלק מהתקופה.
+    """
+    out: Dict[str, List[dict]] = {str(f): [] for f in fund_ids}
+    if not out:
+        return out
+    for rid in config.DATASETS[dataset]["archive_ids"]:
+        offset = 0
+        while True:
+            result = _ckan_search(rid, filters={"FUND_ID": list(out)}, limit=32000, offset=offset,
+                                  sort="FUND_ID,REPORT_PERIOD", fields="FUND_ID,REPORT_PERIOD,MONTHLY_YIELD")
+            batch = result["records"]
+            for rec in batch:
+                out[str(rec["FUND_ID"])].append(rec)
+            offset += len(batch)
+            if not batch or offset >= result["total"]:
+                break
+    return out
 
 
 def build_catalog(dataset: str, period: Optional[str] = None) -> List[dict]:
