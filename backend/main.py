@@ -206,6 +206,37 @@ def _prefetch_histories(dataset: str, fund_ids):
             _hist_failed[(dataset, f)] = time.time() + HIST_RETRY_AFTER
 
 
+# היסטוריה שלפני config.DATA_START. נשמרת בנפרד ולא מתנקה ברענון: הקבצים האלה סגורים.
+# נקראת תמיד ישירות מ-data.gov.il, גם כשהנתונים השוטפים מגיעים מה-snapshot.
+_archive_cache: dict = {}
+
+
+def _needs_archive(join_date: Optional[str]) -> bool:
+    return bool(join_date) and join_date < config.DATA_START
+
+
+def _prefetch_archive(dataset: str, fund_ids) -> None:
+    missing = [f for f in dict.fromkeys(fund_ids)
+               if (dataset, f) not in _archive_cache and not _history_failed((dataset, f, "archive"))]
+    if not missing:
+        return
+    try:
+        for f, recs in cma_api.fetch_archive(dataset, missing).items():
+            _archive_cache[(dataset, f)] = recs
+    except Exception:  # נמדוד מתחילת הקובץ השוטף, והממשק יציין את זה
+        for f in missing:
+            _hist_failed[(dataset, f, "archive")] = time.time() + HIST_RETRY_AFTER
+
+
+def _history_since(dataset: str, fund_id: str, join_date: Optional[str]) -> list:
+    """ההיסטוריה למדידה מאז join_date, כולל השנים הישנות אם צריך (אחרי _prefetch_archive)."""
+    recent = _history(dataset, fund_id)
+    # בלי הנתונים השוטפים הארכיון לבדו היה נמדד עד סוף 2023 ונראה כמו תשואה עד היום.
+    if not recent or not _needs_archive(join_date):
+        return recent
+    return _archive_cache.get((dataset, fund_id), []) + recent
+
+
 def _to_float(v):
     try:
         return float(v)
@@ -382,6 +413,7 @@ def build_watchlist(uid: str) -> list:
     # משיכת ההיסטוריות של כל הקופות במעקב במקביל (הדשבורד הראשי — להאיץ טעינה ראשונית).
     for ds in {p.dataset for p in products}:
         _prefetch_histories(ds, [p.fund_id for p in products if p.dataset == ds])
+        _prefetch_archive(ds, [p.fund_id for p in products if p.dataset == ds and _needs_archive(p.join_date)])
 
     out = []
     for p in products:
@@ -392,7 +424,7 @@ def build_watchlist(uid: str) -> list:
         d["nickname"] = tracks.fix_sp500(p.nickname)  # כינויים שנשמרו עם השם המשובש
         d["product_id"] = p.id
         d["joinDate"] = p.join_date  # YYYYMM או None
-        hist = _history(p.dataset, p.fund_id)
+        hist = _history_since(p.dataset, p.fund_id, p.join_date)
         # מאוחר מ-joinDate כשהנתונים מתחילים אחרי ההצטרפות; הממשק מציין את זה.
         d["sinceFrom"] = returns.measured_from(hist, p.join_date)
         d["returnSinceJoin"] = returns.return_since(hist, d["sinceFrom"])
@@ -510,11 +542,15 @@ def category(dataset: str, fund_id: str, user: dict = Depends(current_user)):
     focused = _fund_dict(target, dataset, owned, with_trailing=True)
     peers = [_fund_dict(q, dataset, owned, with_trailing=True) for q in group]
     # כולם נמדדים מאותו חודש: מתחרה שאין לו נתונים לכל התקופה מקבל None, ולא תשואה חלקית.
-    since = returns.measured_from(_history(dataset, target.fund_id), join_date)
+    since = None
     if join_date:
-        focused["returns"]["sinceJoin"] = returns.return_since(_history(dataset, target.fund_id), since)
+        if _needs_archive(join_date):
+            _prefetch_archive(dataset, [target.fund_id] + [q.fund_id for q in group])
+        hist = _history_since(dataset, target.fund_id, join_date)
+        since = returns.measured_from(hist, join_date)
+        focused["returns"]["sinceJoin"] = returns.return_since(hist, since)
         for pd, q in zip(peers, group):
-            pd["returns"]["sinceJoin"] = returns.return_since(_history(dataset, q.fund_id), since)
+            pd["returns"]["sinceJoin"] = returns.return_since(_history_since(dataset, q.fund_id, since), since)
     return {"focused": focused, "peers": peers, "joinDate": join_date, "sinceFrom": since}
 
 
