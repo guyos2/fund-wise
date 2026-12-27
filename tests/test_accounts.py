@@ -96,7 +96,7 @@ def test_warm_cloud_server_picks_up_refreshed_data(cloud, monkeypatch):
     client, _, main = cloud
     monkeypatch.setattr(main.datasource, "MODE", "snapshot")
     client.get("/api/meta")
-    monkeypatch.setattr(main.datasource, "latest_period", lambda ds: "202404")
-    assert client.get("/api/meta").json()["gemel"]["period"] == "202403"   # עדיין מהזיכרון
+    monkeypatch.setattr(main.datasource, "latest_period", lambda ds: "202405")
+    assert client.get("/api/meta").json()["gemel"]["period"] == "202404"   # עדיין מהזיכרון
     monkeypatch.setattr(main, "_caches_since", time.time() - main.SNAPSHOT_CACHE_TTL - 1)
-    assert client.get("/api/meta").json()["gemel"]["period"] == "202404"
+    assert client.get("/api/meta").json()["gemel"]["period"] == "202405"

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   fundStatus, computeKpiStats, filterWatchlist,
   TIMEFRAMES, DEFAULT_TIMEFRAMES, parseTimeframes, toggleTimeframe, defaultSortKey,
-  ymSlash, lateStart,
+  ymSlash, lateStart, sortByReturn, averageReturn, topFundId, signColor, parseMonth,
 } from './logic';
 
 const fund = (over = {}) => ({
@@ -24,6 +24,11 @@ describe('fundStatus', () => {
     expect(fundStatus(fund({ returns: { y1: 11 }, catAvgY1: 10 })).key).toBe('top');
     expect(fundStatus(fund({ returns: { y1: 9 }, catAvgY1: 10 })).key).toBe('avg');
     expect(fundStatus(fund({ returns: { y1: 8.99 }, catAvgY1: 10 })).key).toBe('lag');
+  });
+  it('פער של 1% בדיוק לא נופל בגלל נקודה צפה', () => {
+    expect(fundStatus(fund({ returns: { y1: 5.1 }, catAvgY1: 4.1 })).key).toBe('top');  // 0.9999999999999996
+    expect(fundStatus(fund({ returns: { y1: 1.1 }, catAvgY1: 2.1 })).key).toBe('avg');
+    expect(fundStatus(fund({ returns: { y1: 7.3 }, catAvgY1: 8.3 })).key).toBe('avg');  // -1.0000000000000009
   });
   it('בלי נתוני השוואה → במעקב עם diff=null', () => {
     expect(fundStatus(fund({ catAvgY1: null })).key).toBe('avg');
@@ -117,4 +122,43 @@ describe('lateStart', () => {
     expect(lateStart(null, null)).toBe(null);
   });
   it('ymSlash', () => { expect(ymSlash('202401')).toBe('01/2024'); });
+});
+
+describe('השוואה בפאנל', () => {
+  const f = (id, y1) => ({ id, returns: { y1 } });
+  const funds = [f('a', null), f('b', -2), f('c', 3), f('d', undefined), f('e', 0)];
+  it('קופה בלי נתון בסוף, בשני הכיוונים', () => {
+    expect(sortByReturn(funds, 'y1', 'desc').map((x) => x.id)).toEqual(['c', 'e', 'b', 'a', 'd']);
+    expect(sortByReturn(funds, 'y1', 'asc').map((x) => x.id)).toEqual(['b', 'e', 'c', 'a', 'd']);
+  });
+  it('הממוצע מתעלם מקופות בלי נתון, אבל לא מ-0%', () => {
+    expect(averageReturn(funds, 'y1')).toBe(0.33);
+    expect(averageReturn([f('a', null)], 'y1')).toBeNull();
+  });
+  it('אין מובילה כשלאף קופה אין נתון', () => {
+    expect(topFundId(funds, 'y1')).toBe('c');
+    expect(topFundId([f('a', null), f('d', null)], 'y1')).toBeNull();
+    expect(topFundId([], 'y1')).toBeNull();
+  });
+  it('תשואה שלילית לא בירוק', () => {
+    expect(signColor(-0.01)).toContain('rose');
+    expect(signColor(0.01)).toContain('emerald');
+    expect(signColor(0)).not.toMatch(/rose|emerald/);
+    expect(signColor(null)).not.toMatch(/rose|emerald/);
+  });
+});
+
+describe('parseMonth', () => {
+  const now = new Date(2026, 11, 27);
+  it('חודש תקין משני הפורמטים', () => {
+    expect(parseMonth('2019-05', now)).toBe('201905');
+    expect(parseMonth('05/2019', now)).toBe('201905');
+    expect(parseMonth(' 5/2019 ', now)).toBe('201905');
+    expect(parseMonth('2026-12', now)).toBe('202612');
+  });
+  it('ערך חלקי, לא תקין או עתידי נדחה', () => {
+    for (const v of ['0002-05', '0201-05', '2019', '13/2019', '00/2019', '2027-01', 'abc', '']) {
+      expect(parseMonth(v, now)).toBeNull();
+    }
+  });
 });

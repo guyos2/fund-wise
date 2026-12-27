@@ -44,11 +44,30 @@ def test_trailing_return_insufficient_history():
     assert returns.trailing_return(recs, 12) is None
 
 
-def test_trailing_return_missing_month_treated_as_zero():
-    recs = _recs([10, None, 10])
-    r = returns.trailing_return(recs, 2)
-    # רק 2 חודשי returns אחרונים (None, 10) -> (1 * 1.1 - 1) * 100 = 10.0
-    assert r == 10.0
+def test_trailing_return_needs_every_month():
+    assert returns.trailing_return(_recs([10, None, 10]), 2) is None   # לא 10%, ולא 0% לחודש החסר
+    assert returns.trailing_return(_recs([None] * 5), 4) is None
+    gap = _recs([1.0] * 6)
+    del gap[3]
+    assert returns.trailing_return(gap, 4) is None  # 4 רשומות, אבל לא 4 חודשים רצופים
+    assert returns.trailing_return([], 4) is None
+
+
+def test_trailing_return_exactly_enough_months():
+    assert returns.trailing_return(_recs([1.0] * 4), 4) == 4.06
+
+
+def test_trailing_return_ends_at_the_requested_month():
+    recs = _recs([1.0, 1.0, 50.0])
+    assert returns.trailing_return(recs, 2, "202402") == 2.01
+    assert returns.trailing_return(recs, 2, "202404") is None  # הקופה עוד לא דיווחה
+
+
+def test_months_back_wraps_year():
+    assert returns.months_back("202501", 1) == "202412"
+    assert returns.months_back("202411", 1) == "202410"
+    assert returns.months_back("202412", 12) == "202312"
+    assert returns.months_back("202401", 0) == "202401"
 
 
 def test_since_join_covers_join_month():

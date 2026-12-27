@@ -21,7 +21,7 @@ os.environ.setdefault("AUTH_MODE", "supabase")  # הבדיקות כאן מכסו
 from fastapi.testclient import TestClient  # noqa: E402
 from models import UserProduct            # noqa: E402
 
-LATEST = "202403"
+LATEST = "202404"
 LOCAL_URL = "http://127.0.0.1:8765"  # במצב local השרת עונה רק לכתובת מקומית
 
 
@@ -318,7 +318,7 @@ def test_old_join_uses_the_archive(client, main_mod, monkeypatch):
     body = client.get("/api/category/gemel/100").json()
     got = {p["fund_id"]: p["returns"]["sinceJoin"] for p in body["peers"]}
     assert got == {"100": 20.76, "200": 3.03, "300": None}  # 300 נפתחה ב-2024
-    assert body["focused"]["returns"]["m4"] is None  # הארכיון לא משפיע על שאר הטווחים
+    assert body["focused"]["returns"]["y2"] is None  # הארכיון לא משפיע על שאר הטווחים
     client.get("/api/category/gemel/100")
     assert calls == [["100"], ["200", "300"]]  # כל קופה נמשכת פעם אחת
 
@@ -399,6 +399,72 @@ def test_rolling_year_and_category_avg(client, main_mod, monkeypatch):
     assert w["catAvgY1"] == 6.34  # ממוצע של 12.68 ו-0.0 (קרן 300 בלי נתון לא נספרת)
 
 
-def test_prev_period_wraps_year(main_mod):
-    assert main_mod._prev_period("202501") == "202412"
-    assert main_mod._prev_period("202411") == "202410"
+def test_unreported_month_is_not_zero(client, main_mod, monkeypatch):
+    """קופה עם שורה בלי תשואה: בלי מספר, ובלי להוריד את ממוצע הקטגוריה עם 0%."""
+    def period_records(ds, period):
+        if ds != "gemel":
+            return []
+        return [_rec("100", "מגדל", 10.0, m1=1.0), _rec("200", "הראל", 6.0, m1=1.0),
+                _rec("300", "כלל", None, m1=None)]
+    monkeypatch.setattr(main_mod.datasource, "period_records", period_records)
+    monkeypatch.setitem(HIST, ("gemel", "300"), _hist("300", [None] * 4))
+    w = client.get("/api/watchlist").json()[0]
+    assert (w["returns"]["y1"], w["catAvgY1"]) == (12.68, 12.68)
+    got = {p["fund_id"]: p["returns"] for p in client.get("/api/category/gemel/100").json()["peers"]}
+    assert (got["300"]["y1"], got["300"]["m4"]) == (None, None)
+    assert got["100"]["m4"] == 7.17  # בדיוק 4 חודשים של נתונים מספיקים
+
+
+def test_all_funds_are_measured_to_the_same_month(client, main_mod, monkeypatch):
+    """היסטוריה שנמשכה אחרי פרסום חודש חדש לא נמדדת עד חודש אחר מהשאר."""
+    before = client.get("/api/category/gemel/100").json()["peers"]
+    main_mod._hist_cache.clear()
+    monkeypatch.setitem(HIST, ("gemel", "200"), _hist("200", [0.5, 1.0, 0.5, 1.0, 50.0]))
+    assert client.get("/api/category/gemel/100").json()["peers"] == before
+    months = [m["month"] for m in client.get("/api/deepdive/gemel/200").json()["monthlyHistory"]]
+    assert months == ["04/2024", "03/2024", "02/2024", "01/2024"]
+
+
+def test_tie_with_the_average_is_not_a_win(client, main_mod, monkeypatch):
+    monkeypatch.setattr(main_mod, "_major_group", lambda ds, target, owned: [target])  # קופה יחידה בקבוצה
+    d = client.get("/api/deepdive/gemel/100").json()
+    assert d["winRate"] == {"wins": 0, "total": 4}
+    assert {m["result"] for m in d["monthlyHistory"]} == {"tie"}
+
+
+def test_month_without_data_is_not_a_loss(client, main_mod, monkeypatch):
+    monkeypatch.setitem(HIST, ("gemel", "100"), _hist("100", [1.0, None, 3.0, 1.0]))
+    d = client.get("/api/deepdive/gemel/100").json()
+    assert [m["result"] for m in d["monthlyHistory"]] == ["win", "win", None, "win"]
+    assert d["winRate"] == {"wins": 3, "total": 3}
+
+
+def test_live_cache_expires(client, main_mod, monkeypatch):
+    client.get("/api/meta")
+    monkeypatch.setattr(main_mod.datasource, "latest_period", lambda ds: "202405")
+    monkeypatch.setattr(main_mod, "_caches_since", main_mod.time.time() - main_mod.LIVE_CACHE_TTL + 60)
+    assert client.get("/api/meta").json()["gemel"]["period"] == LATEST
+    monkeypatch.setattr(main_mod, "_caches_since", main_mod.time.time() - main_mod.LIVE_CACHE_TTL - 1)
+    assert client.get("/api/meta").json()["gemel"]["period"] == "202405"
+
+
+# --------------------------------------------------------- אימות קלט ----
+@pytest.mark.parametrize("value", ["2", "abc", "2024-01", "202413", "202400", "000201", "209912"])
+def test_invalid_join_date_is_rejected(client, main_mod, value):
+    url = "/api/watchlist/gemel/100/joindate"
+    assert client.patch(url, json={"join_date": value}).status_code == 422
+    assert client.post("/api/watchlist", json={"dataset": "gemel", "fund_id": "200", "join_date": value}).status_code == 422
+    main_mod.store._p[0].join_date = value  # ערך שנשמר לפני שהייתה בדיקה
+    f = client.get("/api/watchlist").json()[0]
+    assert (f["joinDate"], f["returnSinceJoin"]) == (None, None)
+
+
+def test_unknown_fund_or_dataset_is_not_saved(client):  # ל-FakeStore אין add_product
+    for ds, fid in (("gemel", "999"), ("foo", "100")):
+        assert client.post("/api/watchlist", json={"dataset": ds, "fund_id": fid}).status_code == 404
+        assert client.get(f"/api/category/{ds}/{fid}").status_code == 404
+
+
+@pytest.mark.parametrize("name", ["", "   ", "x" * 201])
+def test_invalid_nickname_is_rejected(client, name):
+    assert client.patch("/api/watchlist/gemel/100", json={"nickname": name}).status_code == 422

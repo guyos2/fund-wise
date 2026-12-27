@@ -41,8 +41,7 @@ def test_no_partial_period_when_a_file_fails(monkeypatch):
 def test_live_archive_matches_the_official_five_years(ds):
     """התשואה שאנחנו צוברים משלושת הקבצים = שדה 5 השנים שהרשות מפרסמת."""
     latest = cma_api.latest_period(ds)
-    start = f"{int(latest[:4]) - 5}{latest[4:]}"
-    start = returns._next_period(start)
+    start = returns.months_back(latest, 59)
     official = {str(r["FUND_ID"]): r["YIELD_TRAILING_5_YRS"] for r in cma_api.fetch_period_records(ds, latest)
                 if r.get("YIELD_TRAILING_5_YRS") is not None}
     ids = list(official)[:5]

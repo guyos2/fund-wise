@@ -8,11 +8,13 @@ export const STATUS = {
   lag: { label: 'בפיגור', pill: 'bg-white text-slate-700 border-slate-300', dot: 'bg-[#bf5450]' },
 };
 
+const round2 = (v) => Number(v.toFixed(2));
+
 // מסווג קופה: 'top' אם תשואת השנה (y1) גבוהה ב-1%+ מממוצע הקטגוריה, 'lag' אם נמוכה ב-1%+, אחרת 'avg'.
 // בלי נתוני השוואה → 'avg' עם diff=null (עקבי עם ספירת ה-KPI).
 export function fundStatus(f) {
   if (f.returns?.y1 == null || f.catAvgY1 == null) return { key: 'avg', diff: null };
-  const diff = f.returns.y1 - f.catAvgY1;
+  const diff = round2(f.returns.y1 - f.catAvgY1); // בלי עיגול, 5.1 פחות 4.1 יוצא 0.9999999
   if (diff >= 1.0) return { key: 'top', diff };
   if (diff >= -1.0) return { key: 'avg', diff };
   return { key: 'lag', diff };
@@ -76,6 +78,45 @@ export function toggleTimeframe(selected, key) {
   const has = selected.includes(key);
   if (has && selected.length === 1) return selected;
   return normalize(has ? selected.filter((k) => k !== key) : [...selected, key]);
+}
+
+// ---------- השוואה בפאנל ----------
+// ממיין לפי טווח. קופה בלי נתון תמיד בסוף, בשני הכיוונים.
+export function sortByReturn(funds, key, direction = 'desc') {
+  return [...funds].sort((a, b) => {
+    const va = a.returns[key] ?? null, vb = b.returns[key] ?? null;
+    if (va === null || vb === null) return (va === null) - (vb === null);
+    return direction === 'desc' ? vb - va : va - vb;
+  });
+}
+
+// ממוצע פשוט של הקופות שיש להן נתון בטווח. null אם אין אף אחת.
+export function averageReturn(funds, key) {
+  const vals = funds.map((f) => f.returns[key]).filter((v) => v != null);
+  return vals.length ? round2(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
+}
+
+// הקופה המובילה בטווח, או null אם לאף קופה אין נתון.
+export function topFundId(funds, key) {
+  const best = sortByReturn(funds, key)[0];
+  return best && best.returns[key] != null ? best.id : null;
+}
+
+// צבע לפי הסימן: ירוק לחיובי, אדום לשלילי.
+export const signColor = (v) =>
+  (v == null ? 'text-slate-400' : v < 0 ? 'text-rose-600' : v > 0 ? 'text-emerald-700' : 'text-slate-700');
+
+// ---------- חודש הצטרפות ----------
+// קורא "2019-05" (בורר החודש) או "05/2019" (הקלדה בדפדפן בלי בורר) ומחזיר "201905".
+// null אם זה לא חודש שלם ותקין: בזמן הקלדת השנה הדפדפן שולח גם ערכים כמו "0020-05".
+export function parseMonth(text, now = new Date()) {
+  const m = /^(\d{4})-(\d{1,2})$/.exec(text.trim());
+  const s = /^(\d{1,2})[/.](\d{4})$/.exec(text.trim());
+  if (!m && !s) return null;
+  const [y, mo] = m ? [+m[1], +m[2]] : [+s[2], +s[1]];
+  const ym = `${y}${String(mo).padStart(2, '0')}`;
+  const current = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
+  return y >= 1900 && mo >= 1 && mo <= 12 && ym <= current ? ym : null;
 }
 
 // "202401" -> "01/2024"
