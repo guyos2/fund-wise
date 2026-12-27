@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   fundStatus, computeKpiStats, filterWatchlist,
   TIMEFRAMES, DEFAULT_TIMEFRAMES, parseTimeframes, toggleTimeframe, defaultSortKey,
-  ymSlash, lateStart, sortByReturn, averageReturn, topFundId, signColor, parseMonth,
+  ymSlash, lateStart, sortByReturn, averageReturn, topFundId, signColor, parseMonth, sourceName,
 } from './logic';
 
 const fund = (over = {}) => ({
@@ -160,5 +160,12 @@ describe('parseMonth', () => {
     for (const v of ['0002-05', '0201-05', '2019', '13/2019', '00/2019', '2027-01', 'abc', '']) {
       expect(parseMonth(v, now)).toBeNull();
     }
+  });
+});
+
+describe('sourceName', () => {
+  it('קרן פנסיה מגיעה מפנסיה-נט, וכל השאר מגמל-נט', () => {
+    expect(sourceName('pensia')).toBe('פנסיה-נט');
+    expect(sourceName('gemel')).toBe('גמל-נט');
   });
 });

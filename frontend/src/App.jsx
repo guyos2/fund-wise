@@ -13,7 +13,7 @@ import UpdateNotice from './UpdateNotice';
 import {
   STATUS, computeKpiStats, filterWatchlist,
   TIMEFRAMES, TIMEFRAMES_STORAGE_KEY, parseTimeframes, toggleTimeframe, defaultSortKey, isDefaultTimeframes,
-  ymSlash, lateStart, sortByReturn, averageReturn, topFundId, signColor, parseMonth,
+  ymSlash, lateStart, sortByReturn, averageReturn, topFundId, signColor, parseMonth, sourceName,
 } from './logic';
 
 // העדפת תצוגה בלבד (אילו טווחים מוצגים) — נשמרת בדפדפן. localStorage עלול להיות חסום.
@@ -571,7 +571,7 @@ export default function App() {
             </div>
 
             <div className="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-xs text-slate-500">
-              <span>נתוני תשואות רשמיים מתוך גמל-נט הממשלתי</span>
+              <span>נתוני תשואות רשמיים מ{sourceName(focusedFund.dataset)}</span>
               <button onClick={() => setIsPanelOpen(false)} className="text-slate-700 font-bold hover:underline cursor-pointer">חזרה לתיק המוצרים ↵</button>
             </div>
           </>
@@ -620,7 +620,7 @@ export default function App() {
                       <span className="text-xs font-bold text-slate-900 truncate">{fund.name}</span>
                       <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded border border-slate-200 flex-shrink-0">{fund.type}</span>
                     </div>
-                    <div className="text-xs text-slate-500 mt-0.5 truncate">{fund.company} • {fund.category} • שנה: <strong className={fund.returns.y1 == null ? 'text-slate-400' : fund.returns.y1 >= 0 ? 'text-emerald-700' : 'text-rose-600'}>{pct(fund.returns.y1, true)}</strong></div>
+                    <div className="text-xs text-slate-500 mt-0.5 truncate">{fund.company} • {fund.category} • שנה: <strong dir="ltr" className={fund.returns.y1 == null ? 'text-slate-400' : fund.returns.y1 >= 0 ? 'text-emerald-700' : 'text-rose-600'}>{pct(fund.returns.y1, true)}</strong></div>
                   </div>
                   <button onClick={() => toggleOwnership(fund)} disabled={togglingId !== null}
                     className={`disabled:opacity-60 inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-1.5 rounded-lg transition cursor-pointer flex-shrink-0 ${fund.isOwned ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200' : 'bg-slate-900 text-amber-400 hover:bg-slate-800'}`}>
@@ -697,9 +697,9 @@ export default function App() {
                         return (
                           <tr key={m.month} className={result.row}>
                             <td className="py-2.5 px-4 font-mono text-xs text-slate-600">{m.month}</td>
-                            <td className="py-2.5 px-3 text-center font-mono text-xs font-bold text-slate-900">{pct(m.fundReturn)}</td>
-                            <td className="py-2.5 px-3 text-center font-mono text-xs text-slate-500">{pct(m.catAvg)}</td>
-                            <td className={`py-2.5 px-3 text-center font-mono text-xs font-bold ${result.text}`}>{pct(diff, true)}</td>
+                            <td className="py-2.5 px-3 text-center font-mono text-xs font-bold text-slate-900"><span dir="ltr">{pct(m.fundReturn)}</span></td>
+                            <td className="py-2.5 px-3 text-center font-mono text-xs text-slate-500"><span dir="ltr">{pct(m.catAvg)}</span></td>
+                            <td className={`py-2.5 px-3 text-center font-mono text-xs font-bold ${result.text}`}><span dir="ltr">{pct(diff, true)}</span></td>
                             <td className="py-2.5 px-4 text-center hidden sm:table-cell">
                               <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${result.pill}`}>{result.label}</span>
                             </td>
@@ -1023,12 +1023,12 @@ function MobileCompareSheet({ focusedFund, peers, loading, onRetry, timeframes, 
         <div className="flex-1 overflow-y-auto p-3 space-y-2">
           <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 flex items-center justify-between">
             <span className="text-xs font-bold text-amber-900">ממוצע הקבוצה · {tf?.label}</span>
-            <span className="font-mono text-sm font-black text-amber-900">{pct(averages[sortKey])}</span>
+            <span dir="ltr" className="font-mono text-sm font-black text-amber-900">{pct(averages[sortKey])}</span>
           </div>
           {peers.map((fund, i) => (
             <PeerCard key={fund.id} fund={fund} rank={i + 1} isTop={fund.id === topId} sortKey={sortKey} avg={averages[sortKey]} />
           ))}
-          <p className="text-center text-[11px] text-slate-400 pt-2">נתוני תשואות רשמיים מגמל-נט</p>
+          <p className="text-center text-[11px] text-slate-400 pt-2">נתוני תשואות רשמיים מ{sourceName(focusedFund.dataset)}</p>
         </div>
       )}
     </div>
@@ -1051,8 +1051,8 @@ function PeerCard({ fund, rank, isTop, sortKey, avg }) {
         </div>
       </div>
       <div className="text-left flex-shrink-0">
-        <div className={`font-mono text-base font-black ${v == null ? 'text-slate-300' : v < 0 ? 'text-rose-600' : 'text-slate-900'}`}>{pct(v)}</div>
-        {gap != null && <div className={`text-[11px] font-bold ${gap >= 0 ? 'text-emerald-600' : 'text-rose-500'}`}>{pct(gap, true)} מהממוצע</div>}
+        <div className={`font-mono text-base font-black ${v == null ? 'text-slate-300' : v < 0 ? 'text-rose-600' : 'text-slate-900'}`}><span dir="ltr">{pct(v)}</span></div>
+        {gap != null && <div className={`text-[11px] font-bold ${gap >= 0 ? 'text-emerald-600' : 'text-rose-500'}`}><span dir="ltr">{pct(gap, true)}</span> מהממוצע</div>}
       </div>
     </div>
   );
