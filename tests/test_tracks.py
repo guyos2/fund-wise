@@ -69,6 +69,21 @@ def test_gemel_same_track_under_two_specializations():
     assert _key("x", cls, "gemel", "כללי", "כללי") == (cls, "כללי", "כללי")
 
 
+@pytest.mark.parametrize("name", [
+    "מיטב השתלמות בניהול אישי", "מגדל השתלמות בניהול אישי IRA", "גלובל נט השתלמות IRA", "אקטיון השתלמות  IRA",
+])
+def test_self_managed_funds_are_not_general(name):
+    """הרשות רושמת אותן "כללי / כללי", עם 0% קבוע."""
+    cls = "קרנות השתלמות"
+    general = _key("איילון קרן השתלמות כללי", cls, "gemel", "כללי", "כללי")
+    assert _key(name, cls, "gemel", "כללי", "כללי") == (cls, *tracks.PERSONAL) != general
+
+
+@pytest.mark.parametrize("name", ["הראל פרופיל אישי למעסיק", "אלפא מור קופת גמל אישית לפיצויים"])
+def test_personal_in_the_name_is_not_self_managed(name):
+    assert _key(name, "x", "gemel", "כללי", "כללי") == ("x", "כללי", "כללי")
+
+
 def test_child_savings_by_risk_level():
     cls = "קופת גמל להשקעה - חסכון לילד"
     risk = "חיסכון לילד -חוסכים המעדיפים סיכון גבוה"
