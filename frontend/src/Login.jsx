@@ -86,9 +86,7 @@ export default function Login({ linkError }) {
             </div>
           ) : (<>
             <h1 className="text-[34px] leading-tight font-black tracking-tight">כניסה לחשבון</h1>
-            <p className="mt-2 text-[17px] leading-relaxed text-slate-700">
-              {EMAIL_LOGIN ? 'בלי סיסמה. פעם ראשונה? החשבון ייפתח אוטומטית.' : 'פעם ראשונה? החשבון ייפתח אוטומטית.'}
-            </p>
+            {EMAIL_LOGIN && <p className="mt-2 text-[17px] leading-relaxed text-slate-700">בלי סיסמה.</p>}
             {EMAIL_LOGIN && (<>
               <form onSubmit={sendLink} className="mt-7">
                 <label htmlFor="email" className="block text-sm font-bold text-slate-700 mb-1.5">כתובת מייל</label>
@@ -111,8 +109,9 @@ export default function Login({ linkError }) {
         </div>
 
         <p className="mt-5 px-1 text-[13px] leading-relaxed text-slate-600">
-          נשמרים אצלנו כתובת המייל והקופות שלך, ואפשר למחוק הכול בכל רגע.{' '}
-          <a href="/privacy" className="underline hover:text-slate-900">מדיניות פרטיות</a>
+          הכניסה לאתר מהווה אישור של{' '}
+          <a href="/terms" className="underline hover:text-slate-900">תנאי השימוש</a> ושל{' '}
+          <a href="/privacy" className="underline hover:text-slate-900">מדיניות הפרטיות</a>.
         </p>
         <p className="mt-2 px-1 text-[13px] text-slate-600">
           אפשר גם בלי חשבון: <a href="/#install" className="underline hover:text-slate-900">התקנה במחשב</a>

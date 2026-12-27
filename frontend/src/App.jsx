@@ -483,6 +483,7 @@ export default function App() {
       {!LOCAL_MODE && (
         <footer className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-8 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-600">
           <span>חשבון: <bdi>{session.user?.email}</bdi></span>
+          <a href="/terms" className="tap-area underline hover:text-slate-800">תנאי שימוש</a>
           <a href="/privacy" className="tap-area underline hover:text-slate-800">מדיניות פרטיות</a>
           <button onClick={deleteAccount} className="tap-area underline hover:text-rose-600 cursor-pointer">מחיקת חשבון</button>
         </footer>
