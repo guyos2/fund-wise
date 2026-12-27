@@ -11,7 +11,7 @@ import { supabase, loginFromUrl, LOCAL_MODE } from './supabase';
 import Login from './Login';
 import UpdateNotice from './UpdateNotice';
 import {
-  STATUS, computeKpiStats, filterWatchlist,
+  STATUS, fundStatus, computeKpiStats, filterWatchlist,
   TIMEFRAMES, TIMEFRAMES_STORAGE_KEY, parseTimeframes, toggleTimeframe, defaultSortKey, isDefaultTimeframes,
   ymSlash, lateStart, sortByReturn, averageReturn, topFundId, signColor, parseMonth, sourceName,
 } from './logic';
@@ -340,6 +340,11 @@ export default function App() {
           <KpiCard status="lag" value={kpiStats.lagCount} title="פיגור מול הממוצע"
             sub="נדרשת בדיקת אלטרנטיבות" note="פיגור של מעל 1.0%- מהממוצע"
             active={statusFilter === 'lag'} onClick={() => setStatusFilter((s) => (s === 'lag' ? null : 'lag'))} />
+          {kpiStats.noDataCount > 0 && (
+            <p className="md:col-span-3 text-xs text-slate-600">
+              {kpiStats.noDataCount === 1 ? 'קופה אחת בלי נתוני שנה' : `${kpiStats.noDataCount} קופות בלי נתוני שנה`}
+            </p>
+          )}
         </div>
         )}
 
@@ -420,6 +425,7 @@ export default function App() {
                       <td className="py-4 px-4 text-xs font-medium text-slate-500">{fund.type}</td>
                       <td className="py-4 px-4 font-bold text-slate-900">
                         <span>{fund.nickname || fund.name}</span>
+                        <NoDataTag fund={fund} />
                         <span className="block text-xs font-normal text-slate-400">{fund.company} • קוד: {fund.code}</span>
                       </td>
                       {activeTimeframes.map((tf) => (
@@ -459,6 +465,7 @@ export default function App() {
         <p className="md:hidden text-center text-[11px] text-slate-400 pt-1">
           נתונים נכון ל-{gemelMeta?.periodLabel || '—'} · מקור: גמל-נט
         </p>
+        {watchlist.length > 0 && <Disclaimer className="text-center" />}
       </main>
 
       {!LOCAL_MODE && (
@@ -570,9 +577,12 @@ export default function App() {
               </div>
             </div>
 
-            <div className="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-xs text-slate-500">
-              <span>נתוני תשואות רשמיים מ{sourceName(focusedFund.dataset)}</span>
-              <button onClick={() => setIsPanelOpen(false)} className="text-slate-700 font-bold hover:underline cursor-pointer">חזרה לתיק המוצרים ↵</button>
+            <div className="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-4 text-xs text-slate-500">
+              <div>
+                <span>נתוני תשואות רשמיים מ{sourceName(focusedFund.dataset)}</span>
+                <Disclaimer className="mt-0.5" />
+              </div>
+              <button onClick={() => setIsPanelOpen(false)} className="flex-shrink-0 text-slate-700 font-bold hover:underline cursor-pointer">חזרה לתיק המוצרים ↵</button>
             </div>
           </>
         )}
@@ -751,7 +761,7 @@ export default function App() {
               <Trash2 className="w-4 h-4 text-rose-600" />
               <h3 className="text-sm font-bold text-slate-900">הסרת קופה מהתיק</h3>
             </div>
-            <p className="text-xs text-slate-500 mt-2">להסיר את <strong className="text-slate-800">{removing.nickname || removing.name}</strong> מהמעקב? פעולה זו אינה מוחקת היסטוריה — תוכל להוסיף אותה שוב בכל עת.</p>
+            <p className="text-xs text-slate-500 mt-2">להסיר את <strong className="text-slate-800">{removing.nickname || removing.name}</strong> מהמעקב? ניתן להוסיף אותה שוב בכל עת.</p>
             <div className="flex gap-2 mt-4">
               <button onClick={doRemove} disabled={rowBusy}
                 className="flex-1 bg-rose-600 text-white rounded-lg py-2.5 text-sm font-bold hover:bg-rose-700 transition cursor-pointer disabled:opacity-60">
@@ -925,6 +935,17 @@ function RetryNote({ onRetry, onClose }) {
   );
 }
 
+// קופה בלי תשואת שנה (למשל חדשה): אין מול מה להשוות, והיא לא נספרת בכרטיסי המצב.
+function NoDataTag({ fund }) {
+  if (fundStatus(fund).key !== 'none') return null;
+  return <>{' '}<span className="inline-block whitespace-nowrap text-xs font-semibold text-slate-700 bg-slate-200 px-2 py-0.5 rounded-full">אין מספיק נתונים</span></>;
+}
+
+// גילוי נאות, מתחת לכל מסך שמשווה תשואות.
+function Disclaimer({ className = '' }) {
+  return <p className={`text-xs text-slate-600 ${className}`}>גמלע Wise מציג מידע ואינו ייעוץ השקעות. תשואת עבר אינה מבטיחה תשואה עתידית.</p>;
+}
+
 // הטעינה נכשלה. עם תיק שכבר מוצג זו רק שורה מעליו.
 function LoadError({ hasData, onRetry }) {
   return (
@@ -956,7 +977,7 @@ function FundCard({ fund, timeframes, onCompare, onDeep, onSetJoin, onRename, on
     <div className="p-4 bg-white border-y border-slate-200 last:border-b-0 active:bg-slate-50 transition" onClick={onCompare}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <div className="font-bold text-slate-900 text-sm">{fund.nickname || fund.name}</div>
+          <div className="font-bold text-slate-900 text-sm">{fund.nickname || fund.name}<NoDataTag fund={fund} /></div>
           <div className="text-[11px] text-slate-400 mt-0.5 truncate">{fund.company} • קוד: {fund.code}</div>
         </div>
         <div className="flex items-center gap-1 flex-shrink-0">
@@ -1029,6 +1050,7 @@ function MobileCompareSheet({ focusedFund, peers, loading, onRetry, timeframes, 
             <PeerCard key={fund.id} fund={fund} rank={i + 1} isTop={fund.id === topId} sortKey={sortKey} avg={averages[sortKey]} />
           ))}
           <p className="text-center text-[11px] text-slate-400 pt-2">נתוני תשואות רשמיים מ{sourceName(focusedFund.dataset)}</p>
+          <Disclaimer className="text-center pb-2" />
         </div>
       )}
     </div>

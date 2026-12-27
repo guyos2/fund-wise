@@ -30,9 +30,9 @@ describe('fundStatus', () => {
     expect(fundStatus(fund({ returns: { y1: 1.1 }, catAvgY1: 2.1 })).key).toBe('avg');
     expect(fundStatus(fund({ returns: { y1: 7.3 }, catAvgY1: 8.3 })).key).toBe('avg');  // -1.0000000000000009
   });
-  it('בלי נתוני השוואה → במעקב עם diff=null', () => {
-    expect(fundStatus(fund({ catAvgY1: null })).key).toBe('avg');
-    expect(fundStatus(fund({ returns: { y1: null }, catAvgY1: 10 })).diff).toBeNull();
+  it('בלי נתוני השוואה → none עם diff=null', () => {
+    expect(fundStatus(fund({ catAvgY1: null }))).toEqual({ key: 'none', diff: null });
+    expect(fundStatus(fund({ returns: { y1: null }, catAvgY1: 10 }))).toEqual({ key: 'none', diff: null });
   });
   it('מחזיר את הפער (diff) מול הממוצע', () => {
     expect(fundStatus(fund({ returns: { y1: 12 }, catAvgY1: 10 })).diff).toBeCloseTo(2);
@@ -46,12 +46,12 @@ describe('computeKpiStats', () => {
       fund({ returns: { y1: 15 }, catAvgY1: 10 }), // top
       fund({ returns: { y1: 10 }, catAvgY1: 10 }), // avg
       fund({ returns: { y1: 5 }, catAvgY1: 10 }),  // lag
-      fund({ catAvgY1: null }),                     // avg (חסר נתונים)
+      fund({ catAvgY1: null }),                     // חסר נתונים: לא נספר באף כרטיס
     ];
-    expect(computeKpiStats(wl)).toEqual({ topCount: 2, avgCount: 2, lagCount: 1 });
+    expect(computeKpiStats(wl)).toEqual({ topCount: 2, avgCount: 1, lagCount: 1, noDataCount: 1 });
   });
   it('תיק ריק → אפסים', () => {
-    expect(computeKpiStats([])).toEqual({ topCount: 0, avgCount: 0, lagCount: 0 });
+    expect(computeKpiStats([])).toEqual({ topCount: 0, avgCount: 0, lagCount: 0, noDataCount: 0 });
   });
 });
 
@@ -79,6 +79,11 @@ describe('filterWatchlist', () => {
   it('מסנן לפי סטטוס (tile)', () => {
     expect(filterWatchlist(wl, '', 'top').map((f) => f.code)).toEqual(['968']);
     expect(filterWatchlist(wl, '', 'lag').map((f) => f.code)).toEqual(['13264']);
+  });
+  it('קופה בלי נתוני שנה לא מופיעה באף סינון סטטוס', () => {
+    const noData = [fund({ returns: { y1: null } })];
+    expect(filterWatchlist(noData)).toHaveLength(1);
+    ['top', 'avg', 'lag'].forEach((s) => expect(filterWatchlist(noData, '', s)).toHaveLength(0));
   });
   it('משלב טקסט + סטטוס', () => {
     expect(filterWatchlist(wl, 'קרן', 'avg').map((f) => f.code)).toEqual(['555']);
