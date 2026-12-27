@@ -3,17 +3,17 @@
 
 // סטטוס הקופה מול ממוצע הקטגוריה (12 חודשים אחרונים) — לוגיקה יחידה לכרטיסי ה-KPI, לסינון ולתגיות.
 export const STATUS = {
-  top: { label: 'מוביל', pill: 'bg-white text-slate-700 border-slate-300', dot: 'bg-[#5f8f7b]' },
-  avg: { label: 'במעקב', pill: 'bg-white text-slate-700 border-slate-300', dot: 'bg-[#b08d57]' },
+  top: { label: 'מובילות', pill: 'bg-white text-slate-700 border-slate-300', dot: 'bg-[#5f8f7b]' },
+  avg: { label: 'בממוצע', pill: 'bg-white text-slate-700 border-slate-300', dot: 'bg-[#b08d57]' },
   lag: { label: 'בפיגור', pill: 'bg-white text-slate-700 border-slate-300', dot: 'bg-[#bf5450]' },
 };
 
 const round2 = (v) => Number(v.toFixed(2));
 
 // מסווג קופה: 'top' אם תשואת השנה (y1) גבוהה ב-1%+ מממוצע הקטגוריה, 'lag' אם נמוכה ב-1%+, אחרת 'avg'.
-// בלי נתוני השוואה → 'avg' עם diff=null (עקבי עם ספירת ה-KPI).
+// בלי תשואת שנה או ממוצע להשוואה → 'none': הקופה לא נספרת באף כרטיס.
 export function fundStatus(f) {
-  if (f.returns?.y1 == null || f.catAvgY1 == null) return { key: 'avg', diff: null };
+  if (f.returns?.y1 == null || f.catAvgY1 == null) return { key: 'none', diff: null };
   const diff = round2(f.returns.y1 - f.catAvgY1); // בלי עיגול, 5.1 פחות 4.1 יוצא 0.9999999
   if (diff >= 1.0) return { key: 'top', diff };
   if (diff >= -1.0) return { key: 'avg', diff };
@@ -22,14 +22,15 @@ export function fundStatus(f) {
 
 // ספירת הקופות בכל קבוצת סטטוס (לכרטיסי ה-KPI העליונים).
 export function computeKpiStats(watchlist) {
-  let topCount = 0, avgCount = 0, lagCount = 0;
+  let topCount = 0, avgCount = 0, lagCount = 0, noDataCount = 0;
   for (const f of watchlist) {
     const k = fundStatus(f).key;
     if (k === 'top') topCount++;
     else if (k === 'lag') lagCount++;
-    else avgCount++;
+    else if (k === 'avg') avgCount++;
+    else noDataCount++;
   }
-  return { topCount, avgCount, lagCount };
+  return { topCount, avgCount, lagCount, noDataCount };
 }
 
 // סינון התיק לפי טקסט חופשי (שם/כינוי/חברה/קוד/סוג) + סינון סטטוס (tiles).
@@ -133,3 +134,6 @@ export function defaultSortKey(joinDate, selected) {
   if (joinDate) return 'sinceJoin';
   return ['y1', 'ytd'].find((k) => selected.includes(k)) || selected[0];
 }
+
+// שם המקור הרשמי של הנתונים: קרנות הפנסיה מגיעות מפנסיה-נט, וכל השאר מגמל-נט.
+export const sourceName = (dataset) => (dataset === 'pensia' ? 'פנסיה-נט' : 'גמל-נט');

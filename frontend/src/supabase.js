@@ -35,11 +35,11 @@ async function finishLoginFromUrl(params) {
   } else if (failed) {
     message = params.get('error_code') === 'otp_expired'
       ? 'הקישור כבר נוצל או שפג תוקפו. אפשר לבקש קישור חדש.'
-      : 'ההתחברות לא הושלמה. נסו שוב.';
+      : 'הכניסה לא הושלמה. אפשר לנסות שוב.';
   } else if (params.get('code')) {
     // supabase-js מחליף את הקוד בעצמו, ומצליח רק בדפדפן שבו ביקשו את הקישור.
     const { data } = await supabase.auth.getSession();
-    if (!data.session) message = 'צריך לפתוח את הקישור באותו דפדפן שבו ביקשתם אותו. אפשר לבקש קישור חדש.';
+    if (!data.session) message = 'צריך לפתוח את הקישור באותו דפדפן שבו ביקשת אותו. אפשר לבקש קישור חדש.';
   } else {
     return null;
   }

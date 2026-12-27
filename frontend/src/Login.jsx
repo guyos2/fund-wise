@@ -12,9 +12,9 @@ const BTN_GHOST = `${BTN} bg-white text-slate-900 border border-slate-200 hover:
 const LINK = 'font-semibold underline hover:text-slate-900 cursor-pointer disabled:no-underline disabled:cursor-default';
 
 function errorText(error) {
-  if (error.status === 429) return 'נשלחו יותר מדי קישורים. נסו שוב בעוד כמה דקות.';
+  if (error.status === 429) return 'נשלחו יותר מדי קישורים. אפשר לנסות שוב בעוד כמה דקות.';
   if (error.code === 'email_address_invalid' || error.code === 'validation_failed') return 'כתובת המייל לא תקינה.';
-  return 'משהו השתבש. נסו שוב בעוד רגע.';
+  return 'משהו השתבש. אפשר לנסות שוב בעוד רגע.';
 }
 
 function GoogleIcon() {
@@ -68,14 +68,14 @@ export default function Login({ linkError }) {
           {sentTo ? (
             <div role="status">
               <span className="w-12 h-12 rounded-[14px] bg-slate-900 text-amber-400 grid place-items-center"><MailCheck className="w-6 h-6" /></span>
-              <h1 className="mt-5 text-[30px] leading-tight font-black tracking-tight">בדקו את המייל</h1>
+              <h1 className="mt-5 text-[30px] leading-tight font-black tracking-tight">הקישור בדרך אליך</h1>
               <p className="mt-3 text-[17px] leading-relaxed text-slate-700">
-                שלחנו קישור כניסה אל <bdi className="inline-block max-w-full font-bold text-slate-900 break-words">{sentTo}</bdi>. לוחצים עליו, ואתם בפנים.
+                שלחנו קישור כניסה אל <bdi className="inline-block max-w-full font-bold text-slate-900 break-words">{sentTo}</bdi>. לחיצה עליו פותחת את התיק.
               </p>
               <p className="mt-6 pt-5 border-t border-slate-200 text-sm text-slate-500 leading-relaxed">
-                לא הגיע? בדקו בספאם, או{' '}
+                לא הגיע? כדאי לבדוק בספאם, או{' '}
                 <button type="button" onClick={() => sendLink()} disabled={busy || wait > 0} className={LINK}>
-                  {wait > 0 ? `שלחו שוב בעוד ${wait} שניות` : 'שלחו שוב'}
+                  {wait > 0 ? `לנסות שוב בעוד ${wait} שניות` : 'לנסות שוב'}
                 </button>
                 {' · '}
                 <button type="button" onClick={() => { setSentTo(null); setErr(null); }} className={LINK}>כתובת אחרת</button>
@@ -108,11 +108,11 @@ export default function Login({ linkError }) {
         </div>
 
         <p className="mt-5 px-1 text-[13px] leading-relaxed text-slate-500">
-          נשמרים אצלנו כתובת המייל והקופות שתוסיפו, ואפשר למחוק הכול בכל רגע.{' '}
+          נשמרים אצלנו כתובת המייל והקופות שלך, ואפשר למחוק הכול בכל רגע.{' '}
           <a href="/privacy" className="underline hover:text-slate-900">מדיניות פרטיות</a>
         </p>
         <p className="mt-2 px-1 text-[13px] text-slate-500">
-          מעדיפים בלי חשבון? <a href="/#install" className="underline hover:text-slate-900">התקנה במחשב</a>
+          אפשר גם בלי חשבון: <a href="/#install" className="underline hover:text-slate-900">התקנה במחשב</a>
         </p>
       </main>
     </div>

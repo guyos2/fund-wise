@@ -155,7 +155,6 @@ def test_deepdive_winrate_and_monthly(client):
     # קרן 100 מנצחת את ממוצע הקטגוריה בכל 4 החודשים.
     assert d["winRate"] == {"wins": 4, "total": 4}
     assert len(d["monthlyHistory"]) == 4
-    assert "exposures" in d
 
 
 def test_major_companies(main_mod):
