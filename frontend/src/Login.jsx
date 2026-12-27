@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Loader2, MailCheck } from 'lucide-react';
 import { supabase, EMAIL_LOGIN } from './supabase';
+import LogoMark from './LogoMark';
 
 // דף הכניסה. הצבעים, הכפתורים והכותרות תואמים לעמוד הבית (docs/index.html).
 
@@ -57,7 +58,7 @@ export default function Login({ linkError }) {
     <div className="min-h-screen bg-slate-100 text-slate-900 font-sans flex flex-col" dir="rtl">
       <header className="w-full max-w-[1040px] mx-auto px-5 py-[18px] flex items-center justify-between">
         <a href="/" className="flex items-center gap-2.5 text-lg font-extrabold">
-          <span className="w-9 h-9 rounded-[10px] bg-slate-900 text-amber-400 grid place-items-center font-black">ג</span>
+          <span className="w-9 h-9 rounded-[10px] bg-gradient-to-b from-slate-800 to-slate-900"><LogoMark /></span>
           גמלע Wise
         </a>
         <a href="/" className="text-sm font-semibold text-slate-700 hover:text-slate-900">לעמוד הבית ←</a>

@@ -14,6 +14,8 @@
       location.replace('/app' + location.search + location.hash);
     }
   </script>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800;900&display=swap" rel="stylesheet" />
@@ -34,8 +36,8 @@
     header { padding: 18px 0; }
     header .wrap { display: flex; align-items: center; justify-content: space-between; }
     .logo { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; text-decoration: none; }
-    .logo i { width: 36px; height: 36px; border-radius: 10px; background: var(--ink); color: var(--amber);
-              display: grid; place-items: center; font-style: normal; font-weight: 900; font-size: 18px; }
+    .logo i { width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(#1e293b, #0f172a); display: block; }
+    .logo i svg { display: block; width: 100%; height: 100%; }
     .gh { font-size: 14px; font-weight: 600; color: var(--ink-2); text-decoration: none; }
     nav { display: flex; gap: 20px; }
     .gh:hover { color: var(--ink); }
@@ -160,7 +162,7 @@
 <body>
   <header>
     <div class="wrap">
-      <a class="logo" href="#"><i>ג</i>גמלע Wise</a>
+      <a class="logo" href="#"><i><svg viewBox="0 0 120 120" aria-hidden="true"><rect x="23" y="59" width="14" height="34" rx="4" fill="#475569"/><rect x="43" y="47" width="14" height="46" rx="4" fill="#475569"/><rect x="63" y="27" width="14" height="66" rx="4" fill="#fbbf24"/><rect x="83" y="53" width="14" height="40" rx="4" fill="#475569"/></svg></i>גמלע Wise</a>
       <nav>
         <a class="gh" data-cloud hidden>כניסה</a>
       </nav>
