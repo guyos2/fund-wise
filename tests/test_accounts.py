@@ -79,6 +79,7 @@ def test_delete_account_unavailable_locally(cloud, monkeypatch):
     client, store, main = cloud
     monkeypatch.setattr(main.config, "AUTH_MODE", "local")
     monkeypatch.setattr(main, "_local_user", lambda: {"id": 1, "email": None})
+    client.base_url = "http://127.0.0.1:8765"
     assert client.delete("/api/account").status_code == 404
     assert store.deleted == []
 

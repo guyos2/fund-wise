@@ -69,11 +69,16 @@ def _live_data_updated_at(dataset: str) -> Optional[datetime]:
 
 
 def _live_fund_histories(dataset: str, fund_ids: List[str]) -> Dict[str, List[dict]]:
-    """live: משיכה מקבילית per-fund (אין IN ב-CKAN)."""
+    """live: משיכה מקבילית per-fund (אין IN ב-CKAN). קופה שהמשיכה שלה נכשלה לא נכללת בתוצאה."""
+    def fetch(f):
+        try:
+            return f, _live_fund_history(dataset, f)
+        except Exception:
+            return f, None
+
     ids = list(dict.fromkeys(fund_ids))
     with ThreadPoolExecutor(max_workers=8) as ex:
-        pairs = list(ex.map(lambda f: (f, _live_fund_history(dataset, f)), ids))
-    return dict(pairs)
+        return {f: recs for f, recs in ex.map(fetch, ids) if recs is not None}
 
 
 # ------------------------------------------------------------ snapshot ----
@@ -169,7 +174,8 @@ def fund_history(dataset: str, fund_id: str) -> List[dict]:
 
 
 def fund_histories(dataset: str, fund_ids: List[str]) -> Dict[str, List[dict]]:
-    """היסטוריות של קבוצת קופות. snapshot = שאילתה מרוכזת; live = מקבילי per-fund."""
+    """היסטוריות של קבוצת קופות. snapshot = שאילתה מרוכזת; live = מקבילי per-fund.
+    קופה שחסרה בתוצאה = המשיכה נכשלה (להבדיל מרשימה ריקה: אין לה היסטוריה)."""
     return _snap_fund_histories(dataset, fund_ids) if _SNAPSHOT else _live_fund_histories(dataset, fund_ids)
 
 

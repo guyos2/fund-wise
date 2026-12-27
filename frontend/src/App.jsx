@@ -13,6 +13,7 @@ import UpdateNotice from './UpdateNotice';
 import {
   STATUS, computeKpiStats, filterWatchlist,
   TIMEFRAMES, TIMEFRAMES_STORAGE_KEY, parseTimeframes, toggleTimeframe, defaultSortKey, isDefaultTimeframes,
+  ymSlash, lateStart,
 } from './logic';
 
 // העדפת תצוגה בלבד (אילו טווחים מוצגים) — נשמרת בדפדפן. localStorage עלול להיות חסום.
@@ -40,6 +41,7 @@ export default function App() {
   const [meta, setMeta] = useState(null);
   const [watchlist, setWatchlist] = useState([]);
   const [loadingWatch, setLoadingWatch] = useState(true);
+  const [watchError, setWatchError] = useState(false); // הטעינה האחרונה נכשלה
   const [watchlistSearch, setWatchlistSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState(null); // null | 'top' | 'avg' | 'lag'
   const [refreshing, setRefreshing] = useState(false); // רענון ידני מ-data.gov.il (מצב local)
@@ -71,7 +73,10 @@ export default function App() {
 
   const refreshWatchlist = useCallback(async () => {
     setLoadingWatch(true);
-    try { setWatchlist(await api.watchlist()); } finally { setLoadingWatch(false); }
+    // בכשל נשארים עם התיק שכבר הוצג, ומסמנים שגיאה: תיק ריק היה נראה כאילו הקופות נמחקו.
+    try { setWatchlist(await api.watchlist()); setWatchError(false); }
+    catch { setWatchError(true); }
+    finally { setLoadingWatch(false); }
   }, []);
 
   // מעקב אחרי מצב ההתחברות.
@@ -85,6 +90,7 @@ export default function App() {
       setLoginError(err);
       sub = supabase.auth.onAuthStateChange((_e, s) => {
         if (s) setLoginError(null);
+        else setWatchlist([]); // שהתיק לא יישאר בזיכרון למי שיתחבר אחר כך
         setSession(s ?? null);
       }).data.subscription;
     });
@@ -128,13 +134,16 @@ export default function App() {
   const categoryPeers = panelData?.peers || [];
   const focusedFund = panelData?.focused;
   const panelJoinDate = panelData?.joinDate;
+  const panelLateStart = lateStart(panelJoinDate, panelData?.sinceFrom);
 
   // כשיש מועד הצטרפות — מוסיפים עמודת "מאז הצטרפות" בראש רשימת התקופות להשוואה.
   const toggleTf = (k) => setVisibleTf((s) => toggleTimeframe(s, k));
   const activeTimeframes = useMemo(() => TIMEFRAMES.filter((t) => visibleTf.includes(t.key)), [visibleTf]);
   const compareTimeframes = useMemo(
-    () => (panelJoinDate ? [{ key: 'sinceJoin', label: 'מאז הצטרפות' }, ...activeTimeframes] : activeTimeframes),
-    [panelJoinDate, activeTimeframes],
+    () => (panelJoinDate
+      ? [{ key: 'sinceJoin', label: panelLateStart ? `מאז ${ymSlash(panelLateStart)}` : 'מאז הצטרפות' }, ...activeTimeframes]
+      : activeTimeframes),
+    [panelJoinDate, panelLateStart, activeTimeframes],
   );
 
   // שמירת הבחירה + אם עמודת המיון בפאנל הוסתרה — עוברים למיון ברירת המחדל.
@@ -299,7 +308,7 @@ export default function App() {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
 
         {/* KPI CARDS — מוסתרים כשהתיק ריק (שלושה אפסים לא אומרים כלום) */}
-        {(loadingWatch || watchlist.length > 0) && (
+        {((loadingWatch && !watchError) || watchlist.length > 0) && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <KpiCard status="top" value={kpiStats.topCount} title="ביצועים עודפים (Top Alpha)"
             sub="מוצרים מובילים קטגוריה" note="מעל 1.0%+ מעל ממוצע הקטגוריה (שנה)"
@@ -345,9 +354,10 @@ export default function App() {
             )}
           </div>
 
+          {watchError && !loadingWatch && <LoadError hasData={watchlist.length > 0} onRetry={refreshWatchlist} />}
           {loadingWatch ? (
             <div className="p-12 flex items-center justify-center text-slate-400"><Loader2 className="w-6 h-6 animate-spin" /></div>
-          ) : watchlist.length === 0 ? (
+          ) : watchlist.length === 0 ? !watchError && (
             <EmptyWelcome onAdd={() => setIsSearchModalOpen(true)} />
           ) : (
             <>
@@ -398,7 +408,7 @@ export default function App() {
                       ))}
                       <td className="py-4 px-3 text-center" onClick={(e) => e.stopPropagation()}>
                         <JoinMonth fund={fund} onSetJoin={(v) => setJoin(fund, v)} empty="הוספת חודש" />
-                        {fund.joinDate && <div className="mt-1"><JoinReturn value={fund.returnSinceJoin} /></div>}
+                        {fund.joinDate && <div className="mt-1"><JoinReturn fund={fund} /></div>}
                       </td>
                       <td className="py-4 px-4 text-center" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-center gap-1.5">
@@ -473,7 +483,9 @@ export default function App() {
             <div className="px-6 py-2.5 bg-blue-50/80 border-b border-blue-100 text-xs text-blue-900 flex items-center justify-between gap-2 flex-wrap">
               {panelJoinDate && (
                 <div className="flex items-center gap-2"><Info className="w-4 h-4 text-blue-600 flex-shrink-0" />
-                  <span>{`עמודת "מאז הצטרפות" מציגה את תשואת כל קופה מאז ההצטרפות שלך ב- ${panelJoinDate.slice(4, 6)}/${panelJoinDate.slice(0, 4)}`}</span></div>
+                  <span>{panelLateStart
+                    ? `הצטרפת ב-${ymSlash(panelJoinDate)}, אבל אין נתונים רציפים לקופה לפני ${ymSlash(panelLateStart)}. לכן כל הקופות נמדדות מאז ${ymSlash(panelLateStart)}`
+                    : `עמודת "מאז הצטרפות" מציגה את תשואת כל קופה מאז ההצטרפות שלך ב-${ymSlash(panelJoinDate)}`}</span></div>
               )}
               <div className="ms-auto flex items-center gap-2">
               <TimeframePicker selected={visibleTf} onToggle={toggleTf} />
@@ -827,8 +839,34 @@ function JoinMonth({ fund, onSetJoin, prefix, empty }) {
   );
 }
 
-function JoinReturn({ value: v }) {
-  return <span dir="ltr" className={`font-mono text-xs font-bold ${v == null ? 'text-slate-300' : v >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>{pct(v, true)}</span>;
+function JoinReturn({ fund }) {
+  const v = fund.returnSinceJoin;
+  const late = lateStart(fund.joinDate, fund.sinceFrom);
+  return (
+    <span className="inline-block text-center">
+      <span dir="ltr" className={`font-mono text-xs font-bold ${v == null ? 'text-slate-300' : v >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>{pct(v, true)}</span>
+      {late && (
+        <span title="אין נתונים רציפים לקופה לפני החודש הזה, ולכן זו לא התשואה המלאה מאז ההצטרפות"
+          className="block text-[10px] text-slate-500 whitespace-nowrap">רק מאז {ymSlash(late)}</span>
+      )}
+    </span>
+  );
+}
+
+// הטעינה נכשלה. עם תיק שכבר מוצג זו רק שורה מעליו.
+function LoadError({ hasData, onRetry }) {
+  return (
+    <div role="alert" className={hasData
+      ? 'px-4 py-2.5 bg-rose-50 border-b border-rose-100 text-xs text-rose-800 flex flex-wrap items-center justify-between gap-2'
+      : 'px-6 py-12 text-center text-sm text-slate-600'}>
+      <p>{hasData ? 'העדכון נכשל. מוצגים הנתונים מהטעינה הקודמת.' : (
+        <><strong className="block mb-1 text-base text-slate-900">לא הצלחנו לטעון את התיק</strong>הקופות שלכם שמורות. ייתכן שיש תקלה זמנית במקור הנתונים או בחיבור.</>
+      )}</p>
+      <button onClick={onRetry} className={hasData
+        ? 'font-bold underline cursor-pointer'
+        : 'mt-5 bg-slate-900 text-amber-400 font-bold px-5 py-2.5 rounded-lg hover:bg-slate-800 transition cursor-pointer'}>נסו שוב</button>
+    </div>
+  );
 }
 
 // שורת "מאז הצטרפות" בכרטיס.
@@ -836,7 +874,7 @@ function JoinRow({ fund, onSetJoin }) {
   return (
     <div className="mt-2 bg-slate-50 rounded-lg px-3 py-2.5 flex items-center justify-between gap-3 text-xs" onClick={(e) => e.stopPropagation()}>
       <JoinMonth fund={fund} onSetJoin={onSetJoin} prefix="מאז הצטרפות " empty="הוספת חודש הצטרפות" />
-      {fund.joinDate && <JoinReturn value={fund.returnSinceJoin} />}
+      {fund.joinDate && <JoinReturn fund={fund} />}
     </div>
   );
 }

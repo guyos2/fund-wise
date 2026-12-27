@@ -78,6 +78,14 @@ export function toggleTimeframe(selected, key) {
   return normalize(has ? selected.filter((k) => k !== key) : [...selected, key]);
 }
 
+// "202401" -> "01/2024"
+export const ymSlash = (d) => `${d.slice(4, 6)}/${d.slice(0, 4)}`;
+
+// החודש שממנו נמדדת בפועל התשואה "מאז הצטרפות", אם הוא מאוחר מההצטרפות (הנתונים
+// הציבוריים מתחילים ב-2024). null כשהמדידה מתחילה בהצטרפות עצמה.
+export const lateStart = (joinDate, sinceFrom) =>
+  (joinDate && sinceFrom && sinceFrom > joinDate ? sinceFrom : null);
+
 // מיון ברירת המחדל בפאנל ההשוואה: "מאז הצטרפות" אם הוגדר מועד, אחרת שנה, אחרת
 // מתחילת השנה, אחרת הטווח הראשון שמוצג.
 export function defaultSortKey(joinDate, selected) {

@@ -22,6 +22,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from models import UserProduct            # noqa: E402
 
 LATEST = "202403"
+LOCAL_URL = "http://127.0.0.1:8765"  # במצב local השרת עונה רק לכתובת מקומית
 
 
 def _rec(fid, corp, ytd, m1=1.0):
@@ -83,12 +84,14 @@ def main_mod(monkeypatch):
     main._period_quotes.cache_clear()
     main._rolling_year.cache_clear()
     main._hist_cache.clear()
+    main._hist_failed.clear()
     yield main
     main.app.dependency_overrides.clear()
     main._latest.cache_clear()
     main._period_quotes.cache_clear()
     main._rolling_year.cache_clear()
     main._hist_cache.clear()
+    main._hist_failed.clear()
 
 
 @pytest.fixture
@@ -205,7 +208,7 @@ def test_local_mode_needs_no_token(local_mod, monkeypatch):
     st = FakeLocalStore(users=[(7, "local")])
     st._p[0].user_id = 7
     monkeypatch.setattr(local_mod, "store", st)
-    r = TestClient(local_mod.app).get("/api/watchlist")  # בלי Authorization
+    r = TestClient(local_mod.app, base_url=LOCAL_URL).get("/api/watchlist")  # בלי Authorization
     assert r.status_code == 200
     assert [f["nickname"] for f in r.json()] == ["שלי"]
 
@@ -213,10 +216,83 @@ def test_local_mode_needs_no_token(local_mod, monkeypatch):
 def test_local_mode_creates_profile_once(local_mod, monkeypatch):
     st = FakeLocalStore()
     monkeypatch.setattr(local_mod, "store", st)
-    c = TestClient(local_mod.app)
+    c = TestClient(local_mod.app, base_url=LOCAL_URL)
     assert c.get("/api/watchlist").status_code == 200
     assert c.get("/api/watchlist").status_code == 200
     assert st.users == [(1, "local")]
+
+
+@pytest.mark.parametrize("headers, status", [
+    ({}, 200),                                          # ניווט רגיל / start.py
+    ({"Origin": "http://127.0.0.1:8765"}, 200),         # הממשק עצמו
+    ({"Origin": "http://localhost:5173"}, 200),         # Vite בפיתוח
+    ({"Origin": "https://evil.example"}, 403),
+    ({"Origin": "http://127.0.0.1.evil.example"}, 403),
+    ({"Origin": "null"}, 403),                          # iframe מבודד / קובץ מקומי
+    ({"Host": "evil.example:8765"}, 403),               # DNS rebinding
+    ({"Host": "localhost:8765"}, 200),
+])
+def test_local_mode_rejects_other_sites(local_mod, monkeypatch, headers, status):
+    monkeypatch.setattr(local_mod, "store", FakeLocalStore())
+    c = TestClient(local_mod.app, base_url=LOCAL_URL)
+    for r in (c.get("/api/watchlist", headers=headers), c.post("/api/refresh", headers=headers)):
+        assert r.status_code == status
+        assert "access-control-allow-origin" not in r.headers
+
+
+def test_local_mode_blocks_foreign_write_and_preflight(local_mod, monkeypatch):
+    st = FakeLocalStore(users=[(7, "local")])
+    st._p[0].user_id = 7
+    monkeypatch.setattr(local_mod, "store", st)  # בלי remove_product: הגעה אליו הייתה מפילה את הבדיקה
+    c = TestClient(local_mod.app, base_url=LOCAL_URL)
+    evil = {"Origin": "https://evil.example", "Access-Control-Request-Method": "DELETE"}
+    assert c.delete("/api/watchlist/gemel/100", headers=evil).status_code == 403
+    assert c.options("/api/watchlist/gemel/100", headers=evil).status_code == 403
+
+
+def test_cloud_mode_allows_its_own_domain(client):
+    r = client.get("/api/watchlist", headers={"Host": "app.example", "Origin": "https://app.example"})
+    assert r.status_code == 200
+
+
+# ------------------------------------------------- כשל במשיכת היסטוריה ----
+def test_one_failed_history_does_not_empty_the_others(client, main_mod, monkeypatch):
+    calls = []
+
+    def live_history(ds, fid):
+        calls.append(fid)
+        if fid == "200" and calls.count("200") == 1:
+            raise RuntimeError("transient")
+        return list(HIST[(ds, fid)])
+    monkeypatch.setattr(main_mod.datasource, "fund_histories", main_mod.datasource._live_fund_histories)
+    monkeypatch.setattr(main_mod.datasource, "_live_fund_history", live_history)
+    monkeypatch.setattr(main_mod.datasource, "fund_history", live_history)
+
+    def since():
+        peers = client.get("/api/category/gemel/100").json()["peers"]
+        return {p["fund_id"]: p["returns"]["sinceJoin"] for p in peers}
+
+    first = since()
+    assert first["200"] is None and first["100"] is not None and first["300"] is not None
+    since()
+    assert calls.count("200") == 1  # לא מנסים שוב מיד
+    now = main_mod.time.time()
+    monkeypatch.setattr(main_mod.time, "time", lambda: now + main_mod.HIST_RETRY_AFTER + 1)
+    assert since()["200"] is not None  # הכשל לא נשמר לתמיד
+    assert calls.count("100") == 1     # ומה שהצליח נשאר במטמון
+
+
+# --------------------------------------------- הצטרפות לפני תחילת הנתונים ----
+def test_join_before_data_is_reported_from_first_month(client, main_mod, monkeypatch):
+    main_mod.store._p[0].join_date = "201901"
+    monkeypatch.setitem(HIST, ("gemel", "300"), _hist("300", [None, 0.5, 0.0, 0.5]))  # נפתחה מאוחר יותר
+    f = client.get("/api/watchlist").json()[0]
+    assert (f["joinDate"], f["sinceFrom"]) == ("201901", "202401")
+    assert f["returnSinceJoin"] == 7.17  # 1.01 * 1.02 * 1.03 * 1.01
+    body = client.get("/api/category/gemel/100").json()
+    assert body["sinceFrom"] == "202401"
+    got = {p["fund_id"]: p["returns"]["sinceJoin"] for p in body["peers"]}
+    assert got == {"100": 7.17, "200": 3.03, "300": None}  # אין תשואה חלקית בהשוואה
 
 
 # ------------------------------------------------------------- refresh ----
@@ -228,7 +304,7 @@ def test_refresh_clears_caches_and_returns_meta(local_mod, monkeypatch):
     monkeypatch.setattr(local_mod, "store", FakeLocalStore())
     monkeypatch.setattr(local_mod, "_last_refresh", 0.0)
     local_mod._hist_cache[("gemel", "stale")] = []
-    r = TestClient(local_mod.app).post("/api/refresh")
+    r = TestClient(local_mod.app, base_url=LOCAL_URL).post("/api/refresh")
     assert r.status_code == 200
     assert r.json()["gemel"]["period"] == LATEST
     assert ("gemel", "stale") not in local_mod._hist_cache
@@ -237,7 +313,7 @@ def test_refresh_clears_caches_and_returns_meta(local_mod, monkeypatch):
 def test_refresh_is_throttled(local_mod, monkeypatch):
     monkeypatch.setattr(local_mod, "store", FakeLocalStore())
     monkeypatch.setattr(local_mod, "_last_refresh", 0.0)
-    c = TestClient(local_mod.app)
+    c = TestClient(local_mod.app, base_url=LOCAL_URL)
     assert c.post("/api/refresh").status_code == 200
     local_mod._hist_cache[("gemel", "kept")] = []
     assert c.post("/api/refresh").status_code == 200  # מיד שוב — לא מנקה
