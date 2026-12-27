@@ -3,8 +3,8 @@
 
 // סטטוס הקופה מול ממוצע הקטגוריה (12 חודשים אחרונים) — לוגיקה יחידה לכרטיסי ה-KPI, לסינון ולתגיות.
 export const STATUS = {
-  top: { label: 'מוביל', pill: 'bg-white text-slate-700 border-slate-300', dot: 'bg-[#5f8f7b]' },
-  avg: { label: 'במעקב', pill: 'bg-white text-slate-700 border-slate-300', dot: 'bg-[#b08d57]' },
+  top: { label: 'מובילות', pill: 'bg-white text-slate-700 border-slate-300', dot: 'bg-[#5f8f7b]' },
+  avg: { label: 'בממוצע', pill: 'bg-white text-slate-700 border-slate-300', dot: 'bg-[#b08d57]' },
   lag: { label: 'בפיגור', pill: 'bg-white text-slate-700 border-slate-300', dot: 'bg-[#bf5450]' },
 };
 

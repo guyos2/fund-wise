@@ -81,14 +81,14 @@ export default function UpdateNotice() {
                   className={`px-3 py-1 rounded-lg font-bold transition cursor-pointer ${system === key ? 'bg-slate-900 text-amber-400' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>{s.label}</button>
               ))}
             </div>
-            <p>פותחים את <strong>{app}</strong>, מדביקים את הפקודה ולוחצים Enter:</p>
+            <p>צריך לפתוח את <strong>{app}</strong>, להדביק את הפקודה וללחוץ Enter:</p>
             <div dir="ltr" className="flex items-center gap-2 my-2 bg-slate-50 border border-slate-200 rounded-lg p-1.5 pl-2.5">
               <code ref={cmdRef} title={command} className="flex-1 min-w-0 truncate font-mono text-[11px]">{command}</code>
               <button dir="rtl" onClick={copy}
                 className="bg-slate-900 hover:bg-slate-800 text-amber-400 font-bold px-3 py-1 rounded-lg whitespace-nowrap transition cursor-pointer">{copied ? 'הועתק' : 'העתקה'}</button>
             </div>
-            <p>האפליקציה תיפתח מחדש. התיק שלכם נשמר.</p>
-            <p className="mt-2.5 pt-2 border-t border-slate-100 text-[11px] text-slate-400">מותקנת אצלכם: {info.version}</p>
+            <p>האפליקציה תיפתח מחדש. התיק שלך נשמר.</p>
+            <p className="mt-2.5 pt-2 border-t border-slate-100 text-[11px] text-slate-400">הגרסה המותקנת: {info.version}</p>
           </div>
         </>
       )}

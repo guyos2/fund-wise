@@ -20,7 +20,7 @@ import {
 const readStoredTimeframes = () => {
   try { return parseTimeframes(localStorage.getItem(TIMEFRAMES_STORAGE_KEY)); } catch { return parseTimeframes(null); }
 };
-const SAVE_FAILED = 'השמירה נכשלה. נסו שוב בעוד רגע.';
+const SAVE_FAILED = 'השמירה נכשלה. אפשר לנסות שוב בעוד רגע.';
 const TYPE_FILTERS = ['הכל', 'קרן השתלמות', 'קופת גמל', 'גמל להשקעה', 'קרן פנסיה'];
 
 const pct = (v, withSign = false) =>
@@ -116,11 +116,11 @@ export default function App() {
   }, [session, refreshWatchlist]);
 
   const deleteAccount = useCallback(async () => {
-    if (!window.confirm('למחוק את החשבון ואת כל הקופות שהוספתם? אי אפשר לשחזר.')) return;
+    if (!window.confirm('למחוק את החשבון ואת כל הקופות שהוספת? אי אפשר לשחזר.')) return;
     try {
       await api.deleteAccount();
     } catch {
-      window.alert('המחיקה נכשלה. נסו שוב בעוד רגע.');
+      window.alert('המחיקה נכשלה. אפשר לנסות שוב בעוד רגע.');
       return;
     }
     // scope local: המשתמש כבר לא קיים בשרת, צריך רק לנקות את הדפדפן
@@ -297,7 +297,7 @@ export default function App() {
           </div>
           <div className="hidden md:flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-600 whitespace-nowrap">
             <Calendar className="w-3.5 h-3.5 text-slate-400" />
-            <span>נתונים נכון ל: <strong>{gemelMeta?.periodLabel || '—'}</strong></span>
+            <span>הנתונים נכונים ל<strong>{gemelMeta?.periodLabel || '-—'}</strong></span>
             {/* במסכים בינוניים מציגים רק את החודש + רענון; תאריך העדכון מ-lg */}
             <span className="text-slate-300 hidden lg:inline">|</span>
             <span className="text-slate-500 hidden lg:inline">עדכון אחרון: {gemelMeta?.updated || '—'} (גמל-נט)</span>
@@ -307,14 +307,14 @@ export default function App() {
                 title="רענון נתונים מ-data.gov.il" aria-label="רענון נתונים"
                 className="inline-flex items-center gap-1 text-slate-500 hover:text-slate-900 disabled:opacity-60 disabled:cursor-wait cursor-pointer transition">
                 <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-                <span>{refreshing ? 'מרענן...' : 'רענון'}</span>
+                <span>{refreshing ? 'מרענן…' : 'רענון'}</span>
               </button>
             </>)}
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
             <button onClick={() => setIsSearchModalOpen(true)}
               className="inline-flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-amber-400 text-xs font-bold px-3 sm:px-3.5 py-2 rounded-lg shadow-sm transition cursor-pointer">
-              <Plus className="w-4 h-4" /><span className="hidden sm:inline">הוספת מוצר לתיק</span>
+              <Plus className="w-4 h-4" /><span className="hidden sm:inline">הוספת קופה</span>
             </button>
             {!LOCAL_MODE && (<>
             <button onClick={() => supabase.auth.signOut()} title={`יציאה (${session.user?.email || ''})`}
@@ -331,14 +331,14 @@ export default function App() {
         {/* KPI CARDS — מוסתרים כשהתיק ריק (שלושה אפסים לא אומרים כלום) */}
         {((loadingWatch && !watchError) || watchlist.length > 0) && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <KpiCard status="top" value={kpiStats.topCount} title="ביצועים עודפים (Top Alpha)"
-            sub="מוצרים מובילים קטגוריה" note="מעל 1.0%+ מעל ממוצע הקטגוריה (שנה)"
+          <KpiCard status="top" value={kpiStats.topCount} title="מובילות"
+            note="לפחות אחוז אחד מעל ממוצע הקטגוריה בשנה האחרונה"
             active={statusFilter === 'top'} onClick={() => setStatusFilter((s) => (s === 'top' ? null : 'top'))} />
-          <KpiCard status="avg" value={kpiStats.avgCount} title="בתוך ממוצע הקטגוריה"
-            sub="מוצרים במעקב צמוד" note="בטווח של ±1.0% מהבנצ'מרק"
+          <KpiCard status="avg" value={kpiStats.avgCount} title="בממוצע"
+            note="עד אחוז אחד מהממוצע"
             active={statusFilter === 'avg'} onClick={() => setStatusFilter((s) => (s === 'avg' ? null : 'avg'))} />
-          <KpiCard status="lag" value={kpiStats.lagCount} title="פיגור מול הממוצע"
-            sub="נדרשת בדיקת אלטרנטיבות" note="פיגור של מעל 1.0%- מהממוצע"
+          <KpiCard status="lag" value={kpiStats.lagCount} title="בפיגור"
+            note="יותר מאחוז אחד מתחת לממוצע"
             active={statusFilter === 'lag'} onClick={() => setStatusFilter((s) => (s === 'lag' ? null : 'lag'))} />
           {kpiStats.noDataCount > 0 && (
             <p className="md:col-span-3 text-xs text-slate-600">
@@ -353,15 +353,15 @@ export default function App() {
           <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/60">
             <div>
               <h2 className="text-base font-bold text-slate-900 flex items-center gap-2 flex-wrap">
-                <span>תיק המוצרים שלי</span>
+                <span>הקופות שלי</span>
                 {watchlist.length > 0 && (
-                  <span className="text-xs font-semibold text-slate-600 bg-slate-200 px-2 py-0.5 rounded-full">{watchlist.length} מוצרים</span>
+                  <span className="text-xs font-semibold text-slate-600 bg-slate-200 px-2 py-0.5 rounded-full">{watchlist.length === 1 ? 'קופה אחת' : `${watchlist.length} קופות`}</span>
                 )}
                 {statusFilter && (
                   <button onClick={() => setStatusFilter(null)}
                     className={`inline-flex items-center gap-1.5 text-xs font-bold px-2 py-0.5 rounded-full border cursor-pointer ${STATUS[statusFilter].pill}`}>
                     <span className={`w-1.5 h-1.5 rounded-full ${STATUS[statusFilter].dot}`} />
-                    מציג: {STATUS[statusFilter].label} ({filteredWatch.length})
+                    {STATUS[statusFilter].label} ({filteredWatch.length})
                     <X className="w-3 h-3" />
                   </button>
                 )}
@@ -372,7 +372,7 @@ export default function App() {
               <TimeframePicker selected={visibleTf} onToggle={toggleTf} />
               <div className="relative w-full sm:w-64">
                 <Search className="absolute right-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
-                <input type="text" placeholder="סינון לפי שם / קוד / סוג..." value={watchlistSearch}
+                <input type="text" placeholder="סינון לפי שם, קוד או סוג" value={watchlistSearch}
                   onChange={(e) => setWatchlistSearch(e.target.value)}
                   className="w-full pl-3 pr-8 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-slate-400 transition" />
               </div>
@@ -402,8 +402,8 @@ export default function App() {
               <table className="w-full text-right text-sm border-collapse">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-xs text-slate-500 font-semibold">
-                    <th className="py-3.5 px-4">סוג מוצר</th>
-                    <th className="py-3.5 px-4">שם הקופה / המסלול</th>
+                    <th className="py-3.5 px-4">סוג</th>
+                    <th className="py-3.5 px-4">שם הקופה</th>
                     {activeTimeframes.map((tf) => <th key={tf.key} className="py-3.5 px-3 text-center">{tf.label}</th>)}
                     <th className="py-3.5 px-3 text-center">
                       <span className="relative group inline-flex items-center gap-1 cursor-help" tabIndex={0}>
@@ -411,7 +411,7 @@ export default function App() {
                         <Info className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-600" />
                         <span role="tooltip"
                           className="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 z-30 w-56 rounded-lg bg-slate-900 px-3 py-2 text-[11px] font-medium leading-relaxed text-slate-100 shadow-lg opacity-0 transition group-hover:opacity-100 group-focus:opacity-100">
-                          הוסיפו את חודש ההצטרפות לקופה, ותוכלו לראות את התשואה שלה מאז ולהשוות אותה לקופות האחרות באותה תקופה.
+                          אחרי הוספת חודש ההצטרפות אפשר לראות את התשואה מאז, ולהשוות אותה לקופות אחרות באותה תקופה.
                         </span>
                       </span>
                     </th>
@@ -426,7 +426,7 @@ export default function App() {
                       <td className="py-4 px-4 font-bold text-slate-900">
                         <span>{fund.nickname || fund.name}</span>
                         <NoDataTag fund={fund} />
-                        <span className="block text-xs font-normal text-slate-400">{fund.company} • קוד: {fund.code}</span>
+                        <span className="block text-xs font-normal text-slate-400">{fund.company} · קוד {fund.code}</span>
                       </td>
                       {activeTimeframes.map((tf) => (
                         <td key={tf.key} className={`py-4 px-3 text-center font-mono text-xs ${tf.key === 'ytd' ? `font-bold ${signColor(fund.returns.ytd)}` : ''}`}>
@@ -463,14 +463,14 @@ export default function App() {
 
         {/* MOBILE: discreet data-freshness */}
         <p className="md:hidden text-center text-[11px] text-slate-400 pt-1">
-          נתונים נכון ל-{gemelMeta?.periodLabel || '—'} · מקור: גמל-נט
+          הנתונים נכונים ל{gemelMeta?.periodLabel || '-—'} · מקור: גמל-נט ופנסיה-נט
         </p>
         {watchlist.length > 0 && <Disclaimer className="text-center" />}
       </main>
 
       {!LOCAL_MODE && (
         <footer className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-8 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-500">
-          <span>מחובר: <bdi>{session.user?.email}</bdi></span>
+          <span>חשבון: <bdi>{session.user?.email}</bdi></span>
           <a href="/privacy" className="underline hover:text-slate-800">מדיניות פרטיות</a>
           <button onClick={deleteAccount} className="underline hover:text-rose-600 cursor-pointer">מחיקת חשבון</button>
         </footer>
@@ -501,12 +501,12 @@ export default function App() {
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-xs font-bold bg-blue-100 text-blue-800 px-2.5 py-0.5 rounded-full border border-blue-200">{focusedFund.type}</span>
-                  <span className="text-xs font-medium text-slate-500">קטגוריה: <strong>{focusedFund.category}</strong> ({categoryPeers.length} קופות בקבוצה)</span>
+                  <span className="text-xs font-medium text-slate-500">קטגוריה: <strong>{focusedFund.category}</strong> · {categoryPeers.length} קופות בקטגוריה</span>
                 </div>
                 <h2 className="text-xl font-extrabold text-slate-900 mt-1">{focusedFund.name}</h2>
-                <p className="text-xs text-slate-500">קוד אוצר: {focusedFund.code}</p>
+                <p className="text-xs text-slate-500">קוד {focusedFund.code}</p>
               </div>
-              <button onClick={() => setIsPanelOpen(false)} className="flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-slate-900 bg-white border border-slate-200 px-3 py-1.5 rounded-lg shadow-sm transition cursor-pointer">✕ סגור</button>
+              <button onClick={() => setIsPanelOpen(false)} className="flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-slate-900 bg-white border border-slate-200 px-3 py-1.5 rounded-lg shadow-sm transition cursor-pointer">סגירה</button>
             </div>
 
             <div className="px-6 py-2.5 bg-blue-50/80 border-b border-blue-100 text-xs text-blue-900 flex items-center justify-between gap-2 flex-wrap">
@@ -519,7 +519,7 @@ export default function App() {
               <div className="ms-auto flex items-center gap-2">
               <TimeframePicker selected={visibleTf} onToggle={toggleTf} />
               <span className="text-[11px] font-semibold text-blue-800 bg-white px-2.5 py-0.5 rounded border border-blue-200">
-                מיון לפי: {compareTimeframes.find((t) => t.key === panelSortKey)?.label} ({panelSortDirection === 'desc' ? 'יורד ▼' : 'עולה ▲'})
+                מיון לפי {compareTimeframes.find((t) => t.key === panelSortKey)?.label}, {panelSortDirection === 'desc' ? 'מהגבוה לנמוך' : 'מהנמוך לגבוה'}
               </span>
               </div>
             </div>
@@ -529,7 +529,7 @@ export default function App() {
                 <table className="w-full text-right text-sm border-collapse">
                   <thead>
                     <tr className="bg-slate-100 border-b border-slate-200 text-xs text-slate-600 font-bold">
-                      <th className="py-3.5 px-4 min-w-[270px]">שם הקופה / קרן</th>
+                      <th className="py-3.5 px-4 min-w-[270px]">שם הקופה</th>
                       {compareTimeframes.map((tf) => {
                         const isSorted = panelSortKey === tf.key;
                         return (
@@ -552,7 +552,7 @@ export default function App() {
                         <tr key={fund.id} className={`transition ${isUserFund ? 'bg-blue-50/90 shadow-[inset_-4px_0_0_#2563eb] font-bold' : 'hover:bg-slate-50'}`}>
                           <td className="py-3.5 px-4">
                             <span className="font-bold text-slate-900">{fund.name.replace('S&P 500', 'S&P\u00a0500')}</span>
-                            {isTop && <span title="מובילת קטגוריה לתקופה זו" className="mr-2">🥇</span>}
+                            {isTop && <span title="מקום 1 בתקופה הזאת" className="mr-2">🥇</span>}
                             {isUserFund && <span className="mr-2 inline-block whitespace-nowrap text-[10px] bg-blue-600 text-white font-bold px-1.5 py-0.5 rounded">הקופה שלי</span>}
                           </td>
                           {compareTimeframes.map((tf) => (
@@ -566,7 +566,7 @@ export default function App() {
                     <tr className="bg-amber-50 border-t-2 border-amber-300 font-bold text-amber-950">
                       <td className="py-4 px-4"><div className="flex items-center gap-2">
                         <span className="w-5 h-5 rounded-full bg-amber-200 text-amber-900 text-xs flex items-center justify-center font-bold">Ø</span>
-                        <span>ממוצע {categoryPeers.length} קופות בקבוצה</span>
+                        <span>ממוצע הקטגוריה</span>
                       </div></td>
                       {compareTimeframes.map((tf) => (
                         <td key={tf.key} className="py-4 px-3 text-center font-mono text-xs font-black text-amber-900"><span dir="ltr">{pct(categoryAverages[tf.key])}</span></td>
@@ -579,10 +579,10 @@ export default function App() {
 
             <div className="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-4 text-xs text-slate-500">
               <div>
-                <span>נתוני תשואות רשמיים מ{sourceName(focusedFund.dataset)}</span>
+                <span>מקור: {sourceName(focusedFund.dataset)}, רשות שוק ההון</span>
                 <Disclaimer className="mt-0.5" />
               </div>
-              <button onClick={() => setIsPanelOpen(false)} className="flex-shrink-0 text-slate-700 font-bold hover:underline cursor-pointer">חזרה לתיק המוצרים ↵</button>
+              <button onClick={() => setIsPanelOpen(false)} className="flex-shrink-0 text-slate-700 font-bold hover:underline cursor-pointer">חזרה לתיק</button>
             </div>
           </>
         )}
@@ -596,7 +596,7 @@ export default function App() {
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-lg bg-slate-900 text-amber-400 flex items-center justify-center"><Plus className="w-5 h-5" /></div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">הוספת מוצר/קרן לתיק האישי</h3>
+                  <h3 className="text-base font-bold text-slate-900">הוספת קופה לתיק האישי</h3>
                   <p className="text-xs text-slate-500">חיפוש קופות גמל, קרנות השתלמות, גמל להשקעה ופנסיה</p>
                 </div>
               </div>
@@ -606,13 +606,13 @@ export default function App() {
               <div className="relative">
                 <Search className="absolute right-3.5 top-3 h-4 w-4 text-slate-400" />
                 <input type="text" autoFocus value={addFundSearch} onChange={(e) => setAddFundSearch(e.target.value)}
-                  placeholder="חיפוש לפי שם הקופה, חברה מנהלת או קוד (למשל: השתלמות הראל, 968)..."
+                  placeholder="שם קופה, חברה או קוד"
                   className="w-full pl-4 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-slate-400 focus:bg-white transition" />
               </div>
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
                 {TYPE_FILTERS.map((type) => (
                   <button key={type} onClick={() => setSelectedTypeFilter(type)}
-                    className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition cursor-pointer ${selectedTypeFilter === type ? 'bg-slate-900 text-amber-400' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>{type}</button>
+                    className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition cursor-pointer ${selectedTypeFilter === type ? 'bg-slate-900 text-amber-400' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>{type === 'הכל' ? 'הכול' : type}</button>
                 ))}
               </div>
             </div>
@@ -622,7 +622,7 @@ export default function App() {
               ) : searchError ? (
                 <div className="py-10"><RetryNote onRetry={runSearch} /></div>
               ) : searchResults.length === 0 ? (
-                <div className="py-10 text-center text-xs text-slate-400">לא נמצאו קופות שמתאימות לחיפוש</div>
+                <div className="py-10 text-center text-xs text-slate-400">לא נמצאו קופות. אפשר לקצר את השם, או לחפש בכל הסוגים.</div>
               ) : searchResults.map((fund) => (
                 <div key={fund.id} className="py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/50 px-2 rounded-lg transition">
                   <div className="min-w-0">
@@ -630,7 +630,7 @@ export default function App() {
                       <span className="text-xs font-bold text-slate-900 truncate">{fund.name}</span>
                       <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded border border-slate-200 flex-shrink-0">{fund.type}</span>
                     </div>
-                    <div className="text-xs text-slate-500 mt-0.5 truncate">{fund.company} • {fund.category} • שנה: <strong dir="ltr" className={fund.returns.y1 == null ? 'text-slate-400' : fund.returns.y1 >= 0 ? 'text-emerald-700' : 'text-rose-600'}>{pct(fund.returns.y1, true)}</strong></div>
+                    <div className="text-xs text-slate-500 mt-0.5 truncate">{fund.company} · {fund.category} · שנה: <strong dir="ltr" className={fund.returns.y1 == null ? 'text-slate-400' : fund.returns.y1 >= 0 ? 'text-emerald-700' : 'text-rose-600'}>{pct(fund.returns.y1, true)}</strong></div>
                   </div>
                   <button onClick={() => toggleOwnership(fund)} disabled={togglingId !== null}
                     className={`disabled:opacity-60 inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-1.5 rounded-lg transition cursor-pointer flex-shrink-0 ${fund.isOwned ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200' : 'bg-slate-900 text-amber-400 hover:bg-slate-800'}`}>
@@ -640,7 +640,7 @@ export default function App() {
               ))}
             </div>
             <div className="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-end text-xs">
-              <button onClick={() => setIsSearchModalOpen(false)} className="bg-white border border-slate-200 px-4 py-1.5 rounded-lg text-slate-700 font-bold hover:bg-slate-100 transition cursor-pointer">סגור</button>
+              <button onClick={() => setIsSearchModalOpen(false)} className="bg-white border border-slate-200 px-4 py-1.5 rounded-lg text-slate-700 font-bold hover:bg-slate-100 transition cursor-pointer">סגירה</button>
             </div>
           </div>
         </div>
@@ -652,9 +652,9 @@ export default function App() {
           <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col max-h-[90vh]">
             <div className="p-5 border-b border-slate-200 flex items-start justify-between bg-slate-50">
               <div>
-                <span className="text-xs font-bold bg-amber-100 text-amber-900 px-2.5 py-0.5 rounded-full border border-amber-200">ניתוח מעמיק חודש-בחודש</span>
+                <span className="text-xs font-bold bg-amber-100 text-amber-900 px-2.5 py-0.5 rounded-full border border-amber-200">פירוט לפי חודשים</span>
                 <h2 className="text-xl font-extrabold text-slate-900 mt-1">{deepDive.name}</h2>
-                {deepDive.company && <p className="text-xs text-slate-500">{deepDive.company} • {deepDive.category} • קוד אוצר: {deepDive.code}</p>}
+                {deepDive.company && <p className="text-xs text-slate-500">{deepDive.company} · {deepDive.category} · קוד {deepDive.code}</p>}
               </div>
               <button onClick={closeDeepDive} className="text-slate-400 hover:text-slate-700 p-1 rounded-lg transition cursor-pointer"><X className="w-5 h-5" /></button>
             </div>
@@ -666,17 +666,14 @@ export default function App() {
               <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div className="bg-blue-50/60 p-4 rounded-xl border border-blue-100">
-                    <span className="text-xs font-semibold text-blue-800 block">מדד עקביות (12 ח' אחרונות)</span>
-                    <div className="flex items-baseline gap-2 mt-1">
-                      <span className="text-2xl font-extrabold text-blue-900">{deepWinRate?.wins} מתוך {deepWinRate?.total}</span>
-                      <span className="text-xs font-bold text-blue-700">חודשים ניצחה את השוק</span>
-                    </div>
-                    <p className="text-[11px] text-blue-600/80 mt-1">תשואה חודשית גבוהה מממוצע הקטגוריה</p>
+                    <span className="text-xs font-semibold text-blue-800 block">חודשים מעל הממוצע</span>
+                    <div className="mt-1"><span className="text-2xl font-extrabold text-blue-900">{deepWinRate?.wins} מתוך {deepWinRate?.total}</span></div>
+                    <p className="text-[11px] text-blue-600/80 mt-1">ב-12 החודשים האחרונים</p>
                   </div>
                   <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
-                    <span className="text-xs font-semibold text-slate-500 block">מדד שארפ (Sharpe)</span>
+                    <span className="text-xs font-semibold text-slate-500 block">מדד שארפ</span>
                     <div className="mt-1"><span className="text-2xl font-extrabold text-slate-900">{deepDive.sharpeRatio ?? '—'}</span></div>
-                    <p className="text-[11px] text-slate-400 mt-1">תשואה מתואמת סיכון</p>
+                    <p className="text-[11px] text-slate-400 mt-1">תשואה ביחס לסיכון</p>
                   </div>
                   <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
                     <span className="text-xs font-semibold text-slate-500 block">דמי ניהול ממוצעים</span>
@@ -687,7 +684,7 @@ export default function App() {
                 <div className="border border-slate-200 rounded-xl overflow-hidden">
                   <div className="bg-slate-50 px-4 py-2.5 border-b border-slate-200 flex items-center gap-2">
                     <Trophy className="w-4 h-4 text-amber-500" />
-                    <h3 className="text-sm font-bold text-slate-800">פירוק תשואה חודש-בחודש מול ממוצע הקטגוריה</h3>
+                    <h3 className="text-sm font-bold text-slate-800">תשואה חודשית מול ממוצע הקטגוריה</h3>
                   </div>
                   <table className="w-full text-right text-sm">
                     <thead>
@@ -695,7 +692,7 @@ export default function App() {
                         <th className="py-2.5 px-4">חודש</th>
                         <th className="py-2.5 px-3 text-center">תשואת הקופה</th>
                         <th className="py-2.5 px-3 text-center">ממוצע קטגוריה</th>
-                        <th className="py-2.5 px-3 text-center">פער (אלפא)</th>
+                        <th className="py-2.5 px-3 text-center">פער מהממוצע</th>
                         <th className="py-2.5 px-4 text-center hidden sm:table-cell">תוצאה</th>
                       </tr>
                     </thead>
@@ -916,8 +913,8 @@ function JoinReturn({ fund }) {
 
 // תוצאת חודש בפירוט מול ממוצע הקטגוריה (מחושבת בשרת). none = חסר נתון, ואין מה להשוות.
 const MONTH_RESULT = {
-  win: { label: 'ניצחה', row: 'bg-emerald-50/40', text: 'text-emerald-700', pill: 'bg-emerald-100 text-emerald-700' },
-  lag: { label: 'פיגרה', row: 'bg-rose-50/30', text: 'text-rose-600', pill: 'bg-rose-100 text-rose-700' },
+  win: { label: 'מעל הממוצע', row: 'bg-emerald-50/40', text: 'text-emerald-700', pill: 'bg-emerald-100 text-emerald-700' },
+  lag: { label: 'מתחת לממוצע', row: 'bg-rose-50/30', text: 'text-rose-600', pill: 'bg-rose-100 text-rose-700' },
   tie: { label: 'שווה לממוצע', row: '', text: 'text-slate-700', pill: 'bg-slate-100 text-slate-600' },
   none: { label: 'אין נתון', row: '', text: 'text-slate-400', pill: 'bg-slate-100 text-slate-500' },
 };
@@ -927,8 +924,8 @@ function RetryNote({ onRetry, onClose }) {
     <div role="alert" className="text-center text-sm text-slate-600">
       <p>הטעינה נכשלה. ייתכן שיש תקלה זמנית במקור הנתונים או בחיבור.</p>
       <div className="mt-4 flex justify-center gap-2">
-        <button onClick={onRetry} className="bg-slate-900 text-amber-400 font-bold px-5 py-2.5 rounded-lg hover:bg-slate-800 transition cursor-pointer">נסו שוב</button>
-        {onClose && <button onClick={onClose} className="px-4 border border-slate-200 rounded-lg font-bold text-slate-600 hover:bg-slate-50 transition cursor-pointer">סגור</button>}
+        <button onClick={onRetry} className="bg-slate-900 text-amber-400 font-bold px-5 py-2.5 rounded-lg hover:bg-slate-800 transition cursor-pointer">ניסיון נוסף</button>
+        {onClose && <button onClick={onClose} className="px-4 border border-slate-200 rounded-lg font-bold text-slate-600 hover:bg-slate-50 transition cursor-pointer">סגירה</button>}
       </div>
     </div>
   );
@@ -952,11 +949,11 @@ function LoadError({ hasData, onRetry }) {
       ? 'px-4 py-2.5 bg-rose-50 border-b border-rose-100 text-xs text-rose-800 flex flex-wrap items-center justify-between gap-2'
       : 'px-6 py-12 text-center text-sm text-slate-600'}>
       <p>{hasData ? 'העדכון נכשל. מוצגים הנתונים מהטעינה הקודמת.' : (
-        <><strong className="block mb-1 text-base text-slate-900">לא הצלחנו לטעון את התיק</strong>הקופות שלכם שמורות. ייתכן שיש תקלה זמנית במקור הנתונים או בחיבור.</>
+        <><strong className="block mb-1 text-base text-slate-900">לא הצלחנו לטעון את התיק</strong>הקופות שלך שמורות. ייתכן שיש תקלה זמנית במקור הנתונים או בחיבור.</>
       )}</p>
       <button onClick={onRetry} className={hasData
         ? 'font-bold underline cursor-pointer'
-        : 'mt-5 bg-slate-900 text-amber-400 font-bold px-5 py-2.5 rounded-lg hover:bg-slate-800 transition cursor-pointer'}>נסו שוב</button>
+        : 'mt-5 bg-slate-900 text-amber-400 font-bold px-5 py-2.5 rounded-lg hover:bg-slate-800 transition cursor-pointer'}>ניסיון נוסף</button>
     </div>
   );
 }
@@ -977,7 +974,7 @@ function FundCard({ fund, timeframes, onCompare, onDeep, onSetJoin, onRename, on
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="font-bold text-slate-900 text-sm">{fund.nickname || fund.name}<NoDataTag fund={fund} /></div>
-          <div className="text-[11px] text-slate-400 mt-0.5 truncate">{fund.company} • קוד: {fund.code}</div>
+          <div className="text-[11px] text-slate-400 mt-0.5 truncate">{fund.company} · קוד {fund.code}</div>
         </div>
         <div className="flex items-center gap-1 flex-shrink-0">
           <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full">{fund.type}</span>
@@ -1042,13 +1039,13 @@ function MobileCompareSheet({ focusedFund, peers, loading, onRetry, timeframes, 
       ) : (
         <div className="flex-1 overflow-y-auto p-3 space-y-2">
           <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 flex items-center justify-between">
-            <span className="text-xs font-bold text-amber-900">ממוצע הקבוצה · {tf?.label}</span>
+            <span className="text-xs font-bold text-amber-900">ממוצע הקטגוריה · {tf?.label}</span>
             <span dir="ltr" className="font-mono text-sm font-black text-amber-900">{pct(averages[sortKey])}</span>
           </div>
           {peers.map((fund, i) => (
             <PeerCard key={fund.id} fund={fund} rank={i + 1} isTop={fund.id === topId} sortKey={sortKey} avg={averages[sortKey]} />
           ))}
-          <p className="text-center text-[11px] text-slate-400 pt-2">נתוני תשואות רשמיים מ{sourceName(focusedFund.dataset)}</p>
+          <p className="text-center text-[11px] text-slate-400 pt-2">מקור: {sourceName(focusedFund.dataset)}, רשות שוק ההון</p>
           <Disclaimer className="text-center pb-2" />
         </div>
       )}
@@ -1067,7 +1064,7 @@ function PeerCard({ fund, rank, isTop, sortKey, avg }) {
         <div className="min-w-0">
           <div className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
             <span className="line-clamp-2">{fund.name.replace('S&P 500', 'S&P\u00a0500')}</span>
-            {mine && <span className="text-[9px] bg-blue-600 text-white font-bold px-1.5 py-0.5 rounded flex-shrink-0">שלי</span>}
+            {mine && <span className="text-[9px] bg-blue-600 text-white font-bold px-1.5 py-0.5 rounded flex-shrink-0">הקופה שלי</span>}
           </div>
         </div>
       </div>
@@ -1081,9 +1078,9 @@ function PeerCard({ fund, rank, isTop, sortKey, avg }) {
 
 // מסך הפתיחה לתיק ריק: מה האפליקציה עושה ומה הצעד הראשון.
 const WELCOME_STEPS = [
-  { title: 'מוסיפים את הקופות שלכם', text: 'קרן השתלמות, גמל, גמל להשקעה, חיסכון לכל ילד ופנסיה, מכל החברות.' },
-  { title: 'רואים איפה כל קופה מדורגת', text: 'מובילה, בממוצע או בפיגור מול ממוצע הקטגוריה ב-12 החודשים האחרונים.' },
-  { title: 'משווים לעומק', text: 'מול הקופות של 12 החברות המרכזיות באותו מסלול השקעה, וגם מאז שהצטרפתם.' },
+  { title: 'הוספת הקופות שלך', text: 'קרן השתלמות, גמל, גמל להשקעה, חיסכון לכל ילד ופנסיה, מכל החברות.' },
+  { title: 'הדירוג של כל קופה', text: 'מובילה, בממוצע או בפיגור מול ממוצע הקטגוריה ב-12 החודשים האחרונים.' },
+  { title: 'השוואה לעומק', text: 'מול הקופות של 12 החברות המרכזיות באותו מסלול השקעה, וגם מאז ההצטרפות.' },
 ];
 
 function EmptyWelcome({ onAdd }) {
@@ -1092,7 +1089,7 @@ function EmptyWelcome({ onAdd }) {
       <div className="w-14 h-14 rounded-2xl bg-slate-900 text-amber-400 flex items-center justify-center mx-auto shadow-md"><Layers className="w-7 h-7" /></div>
       <h3 className="mt-5 text-xl font-extrabold text-slate-900">ברוכים הבאים לגמלע Wise</h3>
       <p className="mt-2 text-sm text-slate-600 max-w-xl mx-auto">
-        הוסיפו את הקופות שלכם, ותראו איך כל אחת מהן עומדת מול הקופות באותו מסלול.
+        כאן אפשר לראות איך כל קופה שלך עומדת מול הקופות באותו מסלול.
       </p>
       <ol className="mt-8 grid gap-3 sm:grid-cols-3 max-w-3xl mx-auto text-right">
         {WELCOME_STEPS.map((s, i) => (
@@ -1105,10 +1102,10 @@ function EmptyWelcome({ onAdd }) {
       </ol>
       <button onClick={onAdd}
         className="mt-8 inline-flex items-center gap-1.5 bg-slate-900 text-amber-400 text-sm font-bold px-5 py-2.5 rounded-lg shadow-sm hover:bg-slate-800 transition cursor-pointer">
-        <Plus className="w-4 h-4" /><span>הוספת מוצר ראשון</span>
+        <Plus className="w-4 h-4" /><span>הוספת קופה ראשונה</span>
       </button>
       {LOCAL_MODE && (
-        <p className="mt-4 text-[11px] text-slate-400">הנתונים הרשמיים מגמל-נט ופנסיה-נט. התיק נשמר רק במחשב שלכם.</p>
+        <p className="mt-4 text-[11px] text-slate-400">הנתונים הרשמיים מגמל-נט ופנסיה-נט. התיק נשמר רק במחשב שלך.</p>
       )}
     </div>
   );
@@ -1129,20 +1126,17 @@ const KPI_ICONS = {
   lag: [AlertMark, 'text-[#bf5450]'],
 };
 
-function KpiCard({ status, value, title, sub, note, active, onClick }) {
+function KpiCard({ status, value, title, note, active, onClick }) {
   const [Icon, color] = KPI_ICONS[status];
   return (
     <button type="button" onClick={onClick} aria-pressed={active}
       className={`text-right w-full bg-white p-4 rounded-xl border shadow-sm flex items-center justify-between transition cursor-pointer ${active ? 'border-slate-900 ring-1 ring-slate-900' : 'border-slate-200 hover:border-slate-300'}`}>
       <div>
         <span className="text-xs font-medium text-slate-500 block">{title}</span>
-        <div className="flex items-baseline gap-2 mt-1">
-          <span className="text-2xl font-bold text-slate-900">{value}</span>
-          <span className="text-xs font-medium text-slate-600">{sub}</span>
-        </div>
+        <span className="mt-1 text-2xl font-bold text-slate-900 block">{value}</span>
         <p className="text-[11px] text-slate-400 mt-1">{note}</p>
         <p className={`text-[10px] font-semibold mt-1 ${active ? 'text-slate-900' : 'text-slate-400'}`}>
-          {active ? '✓ מסונן — לחצו לביטול' : 'לחצו לסינון הרשימה'}
+          {active ? 'הצגת כל הקופות' : 'סינון הרשימה'}
         </p>
       </div>
       <Icon className={`w-6 h-6 flex-shrink-0 ${color}`} strokeWidth={1.75} aria-hidden="true" />
