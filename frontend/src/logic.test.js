@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   fundStatus, computeKpiStats, filterWatchlist,
   TIMEFRAMES, DEFAULT_TIMEFRAMES, parseTimeframes, toggleTimeframe, defaultSortKey,
-  ymSlash, lateStart, sortByReturn, averageReturn, topFundId, signColor, parseMonth, sourceName,
+  ymSlash, lateStart, sortByReturn, averageReturn, topFundId, gapColor, parseMonth, sourceName,
 } from './logic';
 
 const fund = (over = {}) => ({
@@ -146,10 +146,10 @@ describe('השוואה בפאנל', () => {
     expect(topFundId([], 'y1')).toBeNull();
   });
   it('תשואה שלילית לא בירוק', () => {
-    expect(signColor(-0.01)).toContain('rose');
-    expect(signColor(0.01)).toContain('emerald');
-    expect(signColor(0)).not.toMatch(/rose|emerald/);
-    expect(signColor(null)).not.toMatch(/rose|emerald/);
+    expect(gapColor(-0.01)).toContain('status-lag');
+    expect(gapColor(0.01)).toContain('status-top');
+    expect(gapColor(0)).not.toMatch(/status-/);
+    expect(gapColor(null)).not.toMatch(/status-/);
   });
 });
 

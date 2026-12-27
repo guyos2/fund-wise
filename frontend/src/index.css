@@ -1,5 +1,21 @@
 @import "tailwindcss";
 
+/* הערכים של מערכת העיצוב. כל צבע מצב, גודל טקסט ופינה באפליקציה באים מכאן או מברירת המחדל של Tailwind.
+   גודל טקסט: 12, 14, 16, 18, 20, 24, 28, 34 (ובעמוד הבית גם 52). פינות: lg=8, xl=12, 2xl=16, full. */
+@theme {
+  --color-amber-400: #fbbf24; /* הזהב של המותג, כמו בעמוד הבית ובסמל */
+  --color-status-top: #047857;
+  --color-status-top-soft: #d1fae5;
+  --color-status-avg: #b45309;
+  --color-status-avg-soft: #fef3c7;
+  --color-status-lag: #be123c;
+  --color-status-lag-soft: #ffe4e6;
+  --text-3xl: 1.75rem;
+  --text-3xl--line-height: 2.25rem;
+  --text-4xl: 2.125rem;
+  --text-4xl--line-height: 2.625rem;
+}
+
 :root { font-family: "Heebo", system-ui, -apple-system, "Segoe UI", sans-serif; }
 body { margin: 0; }
 .font-sans { font-family: "Heebo", system-ui, -apple-system, sans-serif; }
@@ -25,7 +41,7 @@ body { margin: 0; }
    ב-Heebo קו הבסיס נמצא 1.05em מראש השורה, והניקוד מתחיל 0.1em מתחתיו. */
 .nq { position: relative; }
 .nq::after, .nq-kamatz::before {
-  content: ""; position: absolute; left: 50%; background: #fbbf24; border-radius: .05em; pointer-events: none;
+  content: ""; position: absolute; left: 50%; background: var(--color-amber-400); border-radius: .05em; pointer-events: none;
 }
 .nq::after { top: 1.15em; width: .38em; height: .14em; margin-left: -.19em; }
 .nq-kamatz::before { top: 1.2em; width: .14em; height: .2em; margin-left: -.07em; }
