@@ -69,6 +69,35 @@ def test_gemel_same_track_under_two_specializations():
     assert _key("x", cls, "gemel", "כללי", "כללי") == (cls, "כללי", "כללי")
 
 
+@pytest.mark.parametrize("name", [
+    "מיטב השתלמות בניהול אישי", "מגדל השתלמות בניהול אישי IRA", "גלובל נט השתלמות IRA", "אקטיון השתלמות  IRA",
+])
+def test_self_managed_funds_are_not_general(name):
+    """הרשות רושמת אותן "כללי / כללי", עם 0% קבוע."""
+    cls = "קרנות השתלמות"
+    general = _key("איילון קרן השתלמות כללי", cls, "gemel", "כללי", "כללי")
+    assert _key(name, cls, "gemel", "כללי", "כללי") == (cls, *tracks.PERSONAL) != general
+
+
+@pytest.mark.parametrize("name", ["הראל פרופיל אישי למעסיק", "אלפא מור קופת גמל אישית לפיצויים"])
+def test_personal_in_the_name_is_not_self_managed(name):
+    assert _key(name, "x", "gemel", "כללי", "כללי") == ("x", "כללי", "כללי")
+
+
+@pytest.mark.parametrize("name, main, sub", [
+    ('הראל השתלמות אשראי ואג"ח עם מניות (עד 25% מניות)', "מתמחים בניהול אקטיבי", 'אשראי ואג"ח'),
+    ('אנליסט קרן השתלמות - אשראי ואג"ח עד 25% מניות', "מתמחים בניהול אקטיבי", 'אשראי ואג"ח'),
+    ('עובדי מדינה - מסלול מתמחה משולב-אג"ח עד 25 אחוז מניות', "מתמחים בניהול אקטיבי", 'אשראי ואג"ח'),
+    ('מיטב השתלמות סחיר - אג"ח עם מניות (עד 25% מניות)', "מתמחים באפיקי השקעה סחירים", 'אג"ח סחיר'),
+    ('הראל השתלמות עוקב מדדים- אג"ח עם מניות (עד 25% מניות)', "עוקבי מדדים", 'עוקב מדדי אג"ח'),
+])
+def test_bonds_with_stocks_are_a_separate_track(name, main, sub):
+    """מסלול נפרד ברשימת מסלולי ההשקעה של הרשות, אבל באותה התמחות משנית בגמל-נט."""
+    cls = "קרנות השתלמות"
+    assert _key(name, cls, "gemel", main, sub) == (cls, main, f"{sub} עם מניות (עד 25%)")
+    assert _key("כלל השתלמות", cls, "gemel", main, sub) == (cls, main, sub)
+
+
 def test_child_savings_by_risk_level():
     cls = "קופת גמל להשקעה - חסכון לילד"
     risk = "חיסכון לילד -חוסכים המעדיפים סיכון גבוה"

@@ -3,7 +3,9 @@
 המסלול קובע את קבוצת ההשוואה: מניות מול מניות, S&P 500 מול S&P 500, עד 50 מול עד 50.
 
 - גמל: ההתמחות מגיעה בנתונים (SPECIALIZATION / SUB_SPECIALIZATION). מתקנים רק מקרים שבהם
-  אותו מסלול בדיוק רשום תחת שתי התמחויות שונות.
+  אותו מסלול בדיוק רשום תחת שתי התמחויות שונות, ומפרידים שני סוגים שגמל-נט לא מבחין בהם:
+  קופות בניהול אישי (IRA), ואג"ח עם מניות (עד 25%), שהוא מסלול נפרד ברשימת מסלולי ההשקעה
+  של רשות שוק ההון.
 - פנסיה: הקובץ ב-data.gov.il לא כולל את ההתמחות, אף שהיא קיימת באתר פנסיה-נט
   (pensyanet.cma.gov.il, "התמחות ראשית/משנית"). שמות הקרנות אחידים, ולכן היא נגזרת מהשם.
 """
@@ -19,6 +21,7 @@ AGES = "מדרגות"
 HALACHA = "הלכתי"
 PENSIONERS = "מקבלי קצבה"
 CHILD = 'מודל חכ"מ אחר'
+PERSONAL: Track = ("ניהול אישי", "ניהול אישי (IRA)")
 UNKNOWN: Track = ("ללא סיווג", "ללא סיווג")
 
 _QUOTES = re.compile(r"[\"'`´”“’‘״׳]")
@@ -58,6 +61,10 @@ _CHILD_RISK = [(re.compile(p), s) for p, s in [
 ]]
 
 
+_PERSONAL = re.compile(r"בניהול אישי|\bira\b")
+
+_BONDS_WITH_STOCKS = re.compile(r"עד 25 ?(?:%|אחוז)")
+
 _SP500 = re.compile(r"\bs(?:&|1;)p(?: ?500)?(?!\w)", re.IGNORECASE)
 
 
@@ -76,13 +83,19 @@ def pension_track(fund_name: str) -> Track:
 
 
 def gemel_track(fund_name: str, main: str, sub: str) -> Track:
+    name = _norm(fund_name)
+    # ב-IRA כל חוסך משקיע בעצמו, ורוב הקופות מדווחות 0% קבוע. במקור הן רשומות "כללי / כללי",
+    # וכך הורידו את הממוצע של המסלול הכללי.
+    if _PERSONAL.search(name):
+        return PERSONAL
     # חלק מהחברות רשומות תחת "מניות / מניות" במקום "מתמחים בניהול אקטיבי / מניות".
     if (main, sub) == ("מניות", "מניות"):
         main = ACTIVE
     elif sub == "עוקב מדדים גמיש":
         main, sub = INDEX, "עוקב מדדים - גמיש"
+    if "אג\"ח" in (sub or "") and _BONDS_WITH_STOCKS.search(name):
+        return main, f"{sub} עם מניות (עד 25%)"
     # חיסכון לכל ילד: יש חברות שרשומות תחת כללי/מניות במקום לפי רמת הסיכון.
-    name = _norm(fund_name)
     if "ילד" in name:
         for rx, child_sub in _CHILD_RISK:
             if rx.search(name):

@@ -20,6 +20,7 @@ create table if not exists public.fund_monthly (
   classification     text,                       -- FUND_CLASSIFICATION
   specialization     text,                       -- SPECIALIZATION       (peer key — gemel)
   sub_specialization text,                       -- SUB_SPECIALIZATION   (peer key — gemel)
+  target_population  text,                       -- TARGET_POPULATION    (גמל: קופה סגורה לסקטור/מפעל)
   -- תשואות:
   monthly_yield      double precision,           -- MONTHLY_YIELD  *** מה שכל ההיסטוריה צורכת ***
   ytd_yield          double precision,           -- YEAR_TO_DATE_YIELD
@@ -36,6 +37,9 @@ create table if not exists public.fund_monthly (
   current_date_raw   text,                        -- CURRENT_DATE (טריות)
   primary key (dataset, fund_id, period)
 );
+
+-- לטבלה שנוצרה לפני שהעמודה נוספה. חובה לפני הרצת snapshot_build.
+alter table public.fund_monthly add column if not exists target_population text;
 
 create index if not exists fund_monthly_ds_period on public.fund_monthly (dataset, period);
 create index if not exists fund_monthly_ds_fund   on public.fund_monthly (dataset, fund_id);

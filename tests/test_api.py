@@ -467,3 +467,18 @@ def test_unknown_fund_or_dataset_is_not_saved(client):  # ל-FakeStore אין ad
 @pytest.mark.parametrize("name", ["", "   ", "x" * 201])
 def test_invalid_nickname_is_rejected(client, name):
     assert client.patch("/api/watchlist/gemel/100", json={"nickname": name}).status_code == 422
+
+
+# ------------------------------------------------------- קופות סגורות לציבור ----
+def test_closed_funds_are_not_peers_unless_owned(client, main_mod, monkeypatch):
+    closed = {**_rec("400", "מיטב", 90.0, m1=9.0), "TARGET_POPULATION": "עובדי מפעל/גוף מסויים"}
+    recs = [{**r, "TARGET_POPULATION": "כלל האוכלוסיה"} for r in PERIOD_RECORDS["gemel"]] + [closed]
+    monkeypatch.setattr(main_mod.datasource, "period_records", lambda ds, p: recs if ds == "gemel" else [])
+    monkeypatch.setitem(HIST, ("gemel", "400"), _hist("400", [9.0] * 4))
+
+    def peers():
+        return {p["fund_id"] for p in client.get("/api/category/gemel/100").json()["peers"]}
+    assert peers() == {"100", "200", "300"}
+    assert client.get("/api/watchlist").json()[0]["catAvgY1"] == 12.68
+    main_mod.store._p.append(UserProduct(id="p2", user_id="u1", dataset="gemel", fund_id="400", nickname="סגורה"))
+    assert peers() == {"100", "200", "300", "400"}

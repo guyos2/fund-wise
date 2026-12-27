@@ -29,6 +29,7 @@ FIELD_MAP = {
     "FUND_CLASSIFICATION": "classification",
     "SPECIALIZATION": "specialization",
     "SUB_SPECIALIZATION": "sub_specialization",
+    "TARGET_POPULATION": "target_population",
     "MONTHLY_YIELD": "monthly_yield",
     "YEAR_TO_DATE_YIELD": "ytd_yield",
     "YIELD_TRAILING_3_YRS": "yield_3yr",
