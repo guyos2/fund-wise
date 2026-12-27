@@ -311,9 +311,11 @@ def _is_major(name: str) -> bool:
 
 
 def _major_group(dataset: str, target, owned: set):
-    """קבוצת ההשוואה מצומצמת לחברות הגדולות (תמיד כולל את הקופות שבמעקב המשתמש)."""
+    """קבוצת ההשוואה מצומצמת לקופות של החברות הגדולות שפתוחות לכל הציבור: ההשוואה אמורה
+    להראות לאן אפשר לעבור. הקופות שבמעקב המשתמש נכללות תמיד."""
     group = peer_ranking.peer_group(_period_quotes(dataset, _latest(dataset)), target)
-    filtered = [q for q in group if _is_major(q.managing_corp) or (dataset, q.fund_id) in owned]
+    filtered = [q for q in group
+                if (_is_major(q.managing_corp) and q.open_to_public) or (dataset, q.fund_id) in owned]
     return filtered or group
 
 

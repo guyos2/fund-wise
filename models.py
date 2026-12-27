@@ -27,6 +27,7 @@ class FundQuote:
     management_fee: Optional[float]
     sharpe: Optional[float]
     std: Optional[float]
+    open_to_public: bool = True  # False: קופה לעובדי מפעל או סקטור מסוים (TARGET_POPULATION)
 
 
 @dataclass

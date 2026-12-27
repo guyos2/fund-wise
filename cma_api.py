@@ -108,6 +108,8 @@ def to_quote(record: dict, dataset: str) -> FundQuote:
         management_fee=_to_float(record.get("AVG_ANNUAL_MANAGEMENT_FEE")),
         sharpe=_to_float(record.get("SHARPE_RATIO")),
         std=_to_float(record.get("STANDARD_DEVIATION")),
+        # בפנסיה השדה לא קיים, וכל הקרנות פתוחות.
+        open_to_public=record.get("TARGET_POPULATION") in (None, "", "כלל האוכלוסיה"),
     )
 
 
