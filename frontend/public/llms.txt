@@ -1,0 +1,48 @@
+# גמלע Wise (GemelWise)
+
+> A free Hebrew tool that shows all of a person's Israeli long-term savings in one screen and compares each fund with similar funds from the 12 main companies. It covers study funds (קרן השתלמות), provident funds (קופת גמל), investment provident funds (גמל להשקעה) and pension funds (קרן פנסיה). The data is public data from Israel's Capital Market Authority (data.gov.il), updated monthly.
+
+GemelWise shows information only. It is not investment or pension advice, and it does not move money or switch funds.
+
+## Before you add funds
+
+- You need the name or the number (מספר קופה) of each fund. No need to know if it is a provident or a pension fund.
+- The month the user joined a fund is optional. It is used to show the return since joining.
+- A name is only for searching. A search can return several funds, or one with a different name than you typed. Show the user the full name and number of the fund you found, and add it only after they confirm. Do not guess.
+- Never enter ID numbers, account numbers or balances. They are not needed.
+
+## Online: in the user's browser
+
+The online version has no agent API or key. You can work in a browser where the user is signed in. If they are not, ask them to sign in with Google themselves.
+
+1. Open https://gemelwise.vercel.app/app
+2. Click "הוספת קופה" (add fund).
+3. Type a fund name, company or number in the field "חיפוש קופה". Use Hebrew names: English names are not found.
+4. Click "הוספה לתיק" next to the fund the user confirmed. The button then changes to "בתיק — הסרה", and clicking it again removes the fund.
+5. Search for the next fund in the same window. Close it when you are done.
+6. To set the join month, use the field "חודש הצטרפות" in the fund's row.
+
+If nothing is found, use fewer words, for example the company, the type and the track: "הראל השתלמות כללי".
+
+## Installed on a computer: local API
+
+The same app can be installed on a computer, with no account. The portfolio stays on that computer. An agent running on the same computer can use the API at http://127.0.0.1:8765 without signing in. To check that the app is running: `GET /api/health`. Full schema: `GET /openapi.json`.
+
+- First find the fund: `GET /api/search?q=<name or number>`. Each result has `dataset`, `fund_id` (the fund number) and `name`. All the words you send must appear in the fund's details, in any order.
+- Then add it by its number: `POST /api/watchlist` with `{"dataset": "gemel", "fund_id": "154", "join_date": "202001"}`. Take `dataset` and `fund_id` from the search result. A name is not accepted here. `join_date` is optional, as YYYYMM.
+- See the portfolio, with returns and category averages: `GET /api/watchlist`
+- Set a join month: `PATCH /api/watchlist/{dataset}/{fund_id}/joindate` with `{"join_date": "202001"}`
+- Remove a fund: `DELETE /api/watchlist/{dataset}/{fund_id}`. Ask the user first.
+
+Adding a fund that is already in the portfolio returns `"already": true` and does not add it twice. If you sent a different `join_date`, it is saved and the answer has `"joinDateUpdated": true`. If that field is missing, the installed version is older: set the month with PATCH.
+
+Changing or removing a fund that is not in the portfolio returns 404 (older versions: `"ok": false`).
+
+In newer versions `dataset` is optional: the number is enough.
+
+## Links
+
+- [Home page](https://gemelwise.vercel.app/)
+- [Installation and source code](https://github.com/guyos2/fund-wise)
+- [Privacy policy](https://gemelwise.vercel.app/privacy)
+- [Terms of use](https://gemelwise.vercel.app/terms)

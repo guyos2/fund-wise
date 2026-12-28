@@ -55,9 +55,9 @@ def test_each_user_sees_only_their_own(cloud):
 def test_cannot_change_another_users_product(cloud):
     client, store, _ = cloud
     url = "/api/watchlist/gemel/100"  # שייכת ל-u1
-    assert client.patch(url, json={"nickname": "x"}, headers=_as("t2")).json() == {"ok": False}
-    assert client.patch(url + "/joindate", json={"join_date": "202401"}, headers=_as("t2")).json() == {"ok": False}
-    assert client.delete(url, headers=_as("t2")).json() == {"ok": False}
+    assert client.patch(url, json={"nickname": "x"}, headers=_as("t2")).status_code == 404
+    assert client.patch(url + "/joindate", json={"join_date": "202401"}, headers=_as("t2")).status_code == 404
+    assert client.delete(url, headers=_as("t2")).status_code == 404
     p = store.get_user_products("u1")[0]
     assert (p.nickname, p.join_date) == ("של u1", None)
 
