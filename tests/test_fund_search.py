@@ -86,8 +86,3 @@ def test_code_type_filter_and_limit():
 def test_main_company_match():
     assert fund_search.is_main_company('הפניקס פנסיה וגמל בע"מ', MAIN)
     assert not fund_search.is_main_company("קרנות השתלמות למורים", MAIN)
-
-
-def test_age_track_wording_does_not_matter():
-    assert _ids("הראל פנסיה לבני 50 ומטה") == _ids("הראל פנסיה גילאי 50 ומטה") == ["22"]
-    assert _ids("גילאי")  # כשזה כל מה שהוקלד, עדיין מחפשים

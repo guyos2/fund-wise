@@ -4,13 +4,11 @@ import {
   ArrowUpDown, X, Search, TrendingUp, Info, Plus, CheckCircle2,
   Calendar, ChevronDown, Layers, Loader2, Trophy, LogOut,
   MoreVertical, Pencil, Trash2, RefreshCw, SlidersHorizontal,
-  BarChart3, ScanSearch, ListPlus,
+  BarChart3, ScanSearch,
 } from 'lucide-react';
 import { api } from './api';
 import { supabase, loginFromUrl, LOCAL_MODE } from './supabase';
-import { keepListFromUrl, hasPendingList, takePendingList } from './pendingList';
 import Login from './Login';
-import AddList from './AddList';
 import UpdateNotice from './UpdateNotice';
 import Dialog, { useDialog } from './Dialog';
 import LogoMark from './LogoMark';
@@ -26,7 +24,6 @@ import {
 const readStoredTimeframes = () => {
   try { return parseTimeframes(localStorage.getItem(TIMEFRAMES_STORAGE_KEY)); } catch { return parseTimeframes(null); }
 };
-keepListFromUrl(); // לפני הכניסה, שמנקה את הכתובת
 const SAVE_FAILED = 'השמירה נכשלה. אפשר לנסות שוב בעוד רגע.';
 const TYPE_FILTERS = ['הכל', 'קרן השתלמות', 'קופת גמל', 'גמל להשקעה', 'קרן פנסיה'];
 
@@ -81,8 +78,6 @@ export default function App() {
   const searchRequest = useRef(0);
   const [togglingId, setTogglingId] = useState(null); // הוספה/הסרה שרצה עכשיו
 
-  const [addList, setAddList] = useState(null); // {text} כשחלון הוספת הרשימה פתוח
-
   // Deep dive modal
   const [deepDive, setDeepDive] = useState(null);
   const deepRequest = useRef(0);
@@ -127,19 +122,6 @@ export default function App() {
     api.meta().then(setMeta).catch(() => {});
     refreshWatchlist();
   }, [session, refreshWatchlist]);
-
-  // רשימה שהגיעה בקישור נפתחת לאישור אחרי הכניסה, או מיד אם האפליקציה כבר פתוחה.
-  useEffect(() => {
-    if (!session) return undefined;
-    const openPending = () => {
-      const text = takePendingList();
-      if (text) setAddList({ text });
-    };
-    openPending();
-    const onHash = () => { if (keepListFromUrl()) openPending(); };
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
-  }, [session]);
 
   const deleteAccount = useCallback(async () => {
     setRowBusy(true); setSaveFailed(null);
@@ -309,7 +291,7 @@ export default function App() {
   if (session === undefined) {
     return <div className="min-h-screen bg-slate-100 flex items-center justify-center"><Loader2 className="w-7 h-7 animate-spin text-slate-400" /></div>;
   }
-  if (session === null) return <Login linkError={loginError} pendingList={hasPendingList()} />;
+  if (session === null) return <Login linkError={loginError} />;
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-800 font-sans relative overflow-x-hidden" dir="rtl">
@@ -632,10 +614,7 @@ export default function App() {
                 <h3 className="text-base font-bold text-slate-900">הוספת קופה לתיק האישי</h3>
                 <p className="text-xs text-slate-600">חיפוש והוספה של קופות לתיק האישי</p>
               </div>
-              <div className="flex items-center gap-3">
-                <Button size="sm" onClick={() => { closeSearch(); setAddList({ text: '' }); }}><ListPlus className="w-4 h-4" />הדבקת רשימה</Button>
-                <CloseButton onClick={closeSearch} />
-              </div>
+              <CloseButton onClick={closeSearch} />
             </div>
             <div className="p-5 border-b border-slate-200 space-y-3 bg-white">
               <div className="relative">
@@ -675,10 +654,6 @@ export default function App() {
               ))}
             </div>
         </Dialog>
-      )}
-
-      {addList && (
-        <AddList key={addList.text} initialText={addList.text} onClose={() => setAddList(null)} onSaved={refreshWatchlist} />
       )}
 
       {/* DEEP DIVE MODAL */}

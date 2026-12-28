@@ -11,9 +11,6 @@ const j = async (url, opts = {}) => {
   return r.json();
 };
 
-const post = (url, body) =>
-  j(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-
 export const api = {
   meta: () => j('/api/meta'),
   // התקנה מקומית: הגרסה המותקנת, ו-update אם פורסמה חדשה ממנה (אחרת null).
@@ -26,10 +23,11 @@ export const api = {
   search: (q, type) =>
     j(`/api/search?q=${encodeURIComponent(q)}&type=${encodeURIComponent(type)}&limit=60`),
   addFund: (dataset, fundId, nickname) =>
-    post('/api/watchlist', { dataset, fund_id: fundId, nickname }),
-  // רשימה שהודבקה: matchList רק מתאים לקופות, ו-addFunds שומר את מה שאושר.
-  matchList: (text) => post('/api/watchlist/match', { text }),
-  addFunds: (items) => post('/api/watchlist/bulk', { items }),
+    j('/api/watchlist', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dataset, fund_id: fundId, nickname }),
+    }),
   removeFund: (dataset, fundId) =>
     j(`/api/watchlist/${dataset}/${fundId}`, { method: 'DELETE' }),
   renameFund: (dataset, fundId, nickname) =>
