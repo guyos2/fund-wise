@@ -103,6 +103,13 @@ export function topFundId(funds, key) {
   return best && best.returns[key] != null ? best.id : null;
 }
 
+// המקום של קופה בטווח, מתוך הקופות שיש להן נתון. rank הוא null אם לקופה עצמה אין נתון.
+export function placeOf(funds, id, key) {
+  const vals = funds.map((f) => f.returns[key]).filter((v) => v != null);
+  const value = funds.find((f) => f.id === id)?.returns[key] ?? null;
+  return { value, total: vals.length, rank: value === null ? null : 1 + vals.filter((v) => v > value).length };
+}
+
 // צבע לפי הפער מהממוצע בלבד. תשואה עצמה תמיד בצבע הטקסט: רק הפער אומר אם הקופה טובה מהאחרות.
 export const gapColor = (gap) =>
   (gap == null ? 'text-slate-600' : gap < 0 ? 'text-status-lag' : gap > 0 ? 'text-status-top' : 'text-slate-700');

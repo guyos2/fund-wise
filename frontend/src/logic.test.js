@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   fundStatus, computeKpiStats, filterWatchlist,
   TIMEFRAMES, DEFAULT_TIMEFRAMES, parseTimeframes, toggleTimeframe, defaultSortKey,
-  ymSlash, lateStart, sortByReturn, averageReturn, topFundId, gapColor, parseMonth, sourceName,
+  ymSlash, lateStart, sortByReturn, averageReturn, topFundId, placeOf, gapColor, parseMonth, sourceName,
 } from './logic';
 
 const fund = (over = {}) => ({
@@ -144,6 +144,14 @@ describe('השוואה בפאנל', () => {
     expect(topFundId(funds, 'y1')).toBe('c');
     expect(topFundId([f('a', null), f('d', null)], 'y1')).toBeNull();
     expect(topFundId([], 'y1')).toBeNull();
+  });
+  it('המקום של קופה נספר רק מול קופות עם נתון', () => {
+    const peers = [f('a', 5), f('b', 9), f('c', 5), f('d', null), f('e', 1)];
+    expect(placeOf(peers, 'b', 'y1')).toEqual({ value: 9, total: 4, rank: 1 });
+    expect(placeOf(peers, 'a', 'y1').rank).toBe(2);
+    expect(placeOf(peers, 'c', 'y1').rank).toBe(2);
+    expect(placeOf(peers, 'e', 'y1').rank).toBe(4);
+    expect(placeOf(peers, 'd', 'y1')).toEqual({ value: null, total: 4, rank: null });
   });
   it('תשואה שלילית לא בירוק', () => {
     expect(gapColor(-0.01)).toContain('status-lag');
