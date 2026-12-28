@@ -482,3 +482,61 @@ def test_closed_funds_are_not_peers_unless_owned(client, main_mod, monkeypatch):
     assert client.get("/api/watchlist").json()[0]["catAvgY1"] == 12.68
     main_mod.store._p.append(UserProduct(id="p2", user_id="u1", dataset="gemel", fund_id="400", nickname="סגורה"))
     assert peers() == {"100", "200", "300", "400"}
+
+
+# ------------------------------------------------- הוספה לפי מספר קופה ----
+@pytest.fixture
+def add(client, main_mod, monkeypatch):
+    """מוסיף קופה, ומחזיר (קוד התשובה, התשובה, מה נשמר)."""
+    saved = []
+    monkeypatch.setattr(main_mod.store, "add_product", lambda *a: saved.append(a[1:3]), raising=False)
+    recs = {"gemel": PERIOD_RECORDS["gemel"], "pensia": [_rec("900", "מנורה", 1.0)]}
+    monkeypatch.setattr(main_mod.datasource, "period_records", lambda ds, p: recs[ds])
+
+    def run(fund_id, **kw):
+        saved.clear()
+        r = client.post("/api/watchlist", json={"fund_id": fund_id, **kw})
+        return r.status_code, r.json(), list(saved)
+    return run
+
+
+@pytest.mark.parametrize("number, fund", [
+    ("200", ("gemel", "200")), ("900", ("pensia", "900")), (" 200 ", ("gemel", "200")),
+])
+def test_number_is_enough_without_dataset(add, number, fund):
+    status, body, saved = add(number)
+    assert (status, saved) == (200, [fund])
+    assert (body["dataset"], body["fund_id"], body["name"]) == (*fund, f"קרן {fund[1]}")
+
+
+@pytest.mark.parametrize("name", ["קרן 200", "מנורה", "", "  ", "-200", "20.0"])
+def test_only_a_number_can_be_added(add, name):  # גם לא שם מדויק: את המספר מוצאים בחיפוש
+    status, body, saved = add(name)
+    assert (status, saved) == (422, []) and "/api/search" in str(body)
+
+
+def test_part_of_a_number_is_not_found(add):
+    assert add("90")[0::2] == (404, [])
+
+
+def test_number_in_both_lists_is_not_guessed(client, main_mod, monkeypatch):
+    monkeypatch.setattr(main_mod.datasource, "period_records", lambda ds, p: [_rec("200", "הראל", 1.0)])
+    assert client.post("/api/watchlist", json={"fund_id": "200"}).status_code == 409
+
+
+@pytest.mark.parametrize("sent, updated, saved", [
+    (None, False, "202401"), ("202401", False, "202401"), ("202002", True, "202002"),
+])
+def test_new_join_month_of_an_owned_fund_is_saved(add, main_mod, monkeypatch, sent, updated, saved):
+    product = main_mod.store._p[0]
+    monkeypatch.setattr(main_mod.store, "set_join_date", lambda pid, d: setattr(product, "join_date", d), raising=False)
+    status, body, added = add("100", join_date=sent)
+    assert (status, body["already"], body["joinDateUpdated"], added) == (200, True, updated, [])
+    assert product.join_date == saved
+
+
+def test_changing_a_fund_that_is_not_in_the_portfolio(client):
+    url = "/api/watchlist/gemel/200"
+    assert client.delete(url).status_code == 404
+    assert client.patch(url, json={"nickname": "x"}).status_code == 404
+    assert client.patch(url + "/joindate", json={"join_date": "202401"}).status_code == 404

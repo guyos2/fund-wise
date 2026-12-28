@@ -477,24 +477,51 @@ def delete_account(user: dict = Depends(current_user)):
     return {"ok": True}
 
 
+def _valid_fund_id(value: str) -> str:
+    value = value.strip()
+    if not re.fullmatch(r"[0-9]{1,10}", value):
+        raise ValueError("צריך מספר קופה. אפשר למצוא אותו לפי שם ב-GET /api/search")
+    return value
+
+
 class WatchItem(BaseModel):
-    dataset: str
-    fund_id: str
+    dataset: Optional[str] = None  # לא חובה: בלעדיו מחפשים את המספר בגמל ובפנסיה יחד
+    fund_id: Annotated[str, AfterValidator(_valid_fund_id)]
     nickname: Optional[Nickname] = None
     join_date: JoinDate = None  # YYYYMM
 
 
+def _already_owned(product, join_date: Optional[str]) -> dict:
+    """הקופה כבר בתיק ולא מתווספת שוב, אבל חודש הצטרפות חדש שנשלח נשמר."""
+    updated = bool(join_date) and join_date != product.join_date
+    if updated:
+        store.set_join_date(product.id, join_date)
+    return {"ok": True, "already": True, "joinDateUpdated": updated}
+
+
 @app.post("/api/watchlist")
 def add_watch(item: WatchItem, user: dict = Depends(current_user)):
+    """מוסיף קופה לתיק לפי מספר. את המספר מוצאים לפי שם ב-GET /api/search."""
     uid = user["id"]
     for p in store.get_user_products(uid):
-        if p.dataset == item.dataset and p.fund_id == item.fund_id:
-            return {"ok": True, "already": True}
-    q = _find_quote(item.dataset, item.fund_id)
-    if q is None:
+        if item.dataset in (None, p.dataset) and p.fund_id == item.fund_id:
+            return _already_owned(p, item.join_date)
+    datasets = [item.dataset] if item.dataset else config.DATASETS
+    found = [(ds, q) for ds in datasets if (q := _find_quote(ds, item.fund_id))]
+    if not found:
         raise HTTPException(404, "הקופה לא נמצאה")
-    store.add_product(uid, item.dataset, item.fund_id, item.nickname or q.fund_name, item.join_date)
-    return {"ok": True}
+    if len(found) > 1:  # היום אין מספר שמופיע בשניהם. אם יהיה, לא מנחשים
+        raise HTTPException(409, "המספר מופיע גם בגמל וגם בפנסיה. צריך לציין dataset")
+    dataset, q = found[0]
+    store.add_product(uid, dataset, q.fund_id, item.nickname or q.fund_name, item.join_date)
+    return {"ok": True, "dataset": dataset, "fund_id": q.fund_id, "name": q.fund_name}
+
+
+def _owned_product(uid: str, dataset: str, fund_id: str):
+    for p in store.get_user_products(uid):
+        if p.dataset == dataset and p.fund_id == fund_id:
+            return p
+    raise HTTPException(404, "הקופה לא נמצאת בתיק")
 
 
 class JoinDateItem(BaseModel):
@@ -503,22 +530,16 @@ class JoinDateItem(BaseModel):
 
 @app.patch("/api/watchlist/{dataset}/{fund_id}/joindate")
 def set_join_date(dataset: str, fund_id: str, item: JoinDateItem, user: dict = Depends(current_user)):
-    uid = user["id"]
-    for p in store.get_user_products(uid):
-        if p.dataset == dataset and p.fund_id == fund_id:
-            store.set_join_date(p.id, item.join_date)
-            return {"ok": True}
-    return {"ok": False}
+    product = _owned_product(user["id"], dataset, fund_id)
+    store.set_join_date(product.id, item.join_date)
+    return {"ok": True}
 
 
 @app.delete("/api/watchlist/{dataset}/{fund_id}")
 def remove_watch(dataset: str, fund_id: str, user: dict = Depends(current_user)):
-    uid = user["id"]
-    for p in store.get_user_products(uid):
-        if p.dataset == dataset and p.fund_id == fund_id:
-            store.remove_product(p.id)
-            return {"ok": True}
-    return {"ok": False}
+    product = _owned_product(user["id"], dataset, fund_id)
+    store.remove_product(product.id)
+    return {"ok": True}
 
 
 class RenameItem(BaseModel):
@@ -527,12 +548,9 @@ class RenameItem(BaseModel):
 
 @app.patch("/api/watchlist/{dataset}/{fund_id}")
 def rename_watch(dataset: str, fund_id: str, item: RenameItem, user: dict = Depends(current_user)):
-    uid = user["id"]
-    for p in store.get_user_products(uid):
-        if p.dataset == dataset and p.fund_id == fund_id:
-            store.rename_product(p.id, item.nickname)
-            return {"ok": True}
-    return {"ok": False}
+    product = _owned_product(user["id"], dataset, fund_id)
+    store.rename_product(product.id, item.nickname)
+    return {"ok": True}
 
 
 @app.get("/api/search")
