@@ -62,7 +62,7 @@ export default function Login({ linkError }) {
           <span className="w-9 h-9 rounded-xl bg-gradient-to-b from-slate-800 to-slate-900"><LogoMark /></span>
           <span><Wordmark /></span>
         </a>
-        <a href="/" className="tap inline-flex items-center text-sm font-semibold text-slate-700 hover:text-slate-900">לעמוד הבית ←</a>
+        <a href="/" className="tap inline-flex items-center gap-1 text-sm font-semibold text-slate-700 hover:text-slate-900">לעמוד הבית<ArrowLeft className="w-4 h-4" aria-hidden="true" /></a>
       </header>
 
       <main className="flex-1 w-full max-w-[440px] mx-auto px-5 pt-8 sm:pt-14 pb-16">
@@ -91,7 +91,7 @@ export default function Login({ linkError }) {
                 <label htmlFor="email" className="block text-sm font-bold text-slate-700 mb-1.5">כתובת מייל</label>
                 <input id="email" type="email" required autoComplete="email" dir="ltr" value={email}
                   onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com"
-                  className="field h-13 w-full rounded-xl border border-slate-300 bg-white px-4 text-base text-left placeholder:text-slate-600" />
+                  className="field h-13 w-full rounded-xl border border-line-strong bg-white px-4 text-base text-left placeholder:text-slate-600" />
                 <Button type="submit" size="lg" variant="primary" busy={busy} className="w-full mt-3">
                   שלחו לי קישור כניסה {!busy && <ArrowLeft className="w-[18px] h-[18px]" />}
                 </Button>

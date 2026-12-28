@@ -11,7 +11,7 @@ const SIZES = {
 };
 const VARIANTS = {
   primary: 'bg-slate-900 text-amber-400 hover:bg-slate-800',
-  secondary: 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300',
+  secondary: 'bg-white text-slate-700 border border-line-strong hover:bg-slate-50 hover:border-slate-900',
   danger: 'bg-status-lag text-white hover:bg-rose-800',
 };
 

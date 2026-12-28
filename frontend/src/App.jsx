@@ -29,7 +29,7 @@ const TYPE_FILTERS = ['הכל', 'קרן השתלמות', 'קופת גמל', 'ג�
 
 // פלוס רק לפער מהממוצע (withSign). מינוס אמיתי (U+2212): המקף של Heebo קצר מדי ליד ספרות.
 const pct = (v, withSign = false) =>
-  v === null || v === undefined ? '—' : `${withSign && v > 0 ? '+' : ''}${v.toFixed(2)}%`.replace('-', '\u2212');
+  `${withSign && v > 0 ? '+' : ''}${v.toFixed(2)}%`.replace('-', '\u2212');
 
 // "202512" <-> ערך של <input type="month"> שהוא "2025-12"
 const ymToInput = (d) => (d && d.length >= 6 ? `${d.slice(0, 4)}-${d.slice(4, 6)}` : '');
@@ -335,7 +335,7 @@ export default function App() {
             </Button>
             {!LOCAL_MODE && (<>
             <button onClick={() => supabase.auth.signOut()} title={`יציאה (${session.user?.email || ''})`} aria-label="יציאה"
-              className="inline-flex items-center justify-center w-11 h-11 border border-slate-200 text-slate-600 hover:text-status-lag hover:border-slate-300 rounded-lg transition cursor-pointer">
+              className="inline-flex items-center justify-center w-11 h-11 border border-line-strong text-slate-600 hover:text-status-lag rounded-lg transition cursor-pointer">
               <LogOut className="w-4 h-4" />
             </button>
             </>)}
@@ -392,7 +392,7 @@ export default function App() {
                 <Search className="absolute right-3 inset-y-0 my-auto h-3.5 w-3.5 text-slate-400" />
                 <input type="text" aria-label="סינון הקופות" placeholder="סינון לפי שם, קוד או סוג" value={watchlistSearch}
                   onChange={(e) => setWatchlistSearch(e.target.value)}
-                  className="field tap h-9 w-full pl-3 pr-8 bg-white border border-slate-300 rounded-lg text-sm max-md:text-base text-slate-800 placeholder-slate-600 transition" />
+                  className="field tap h-9 w-full pl-3 pr-8 bg-white border border-line-strong rounded-lg text-sm max-md:text-base text-slate-800 placeholder-slate-600 transition" />
               </div>
             </div>
             )}
@@ -451,7 +451,7 @@ export default function App() {
                       </td>
                       {activeTimeframes.map((tf) => (
                         <td key={tf.key} className="py-4 px-3 text-center tabular-nums text-sm text-slate-900">
-                          <span dir="ltr">{pct(fund.returns[tf.key])}</span>
+                          <Return value={fund.returns[tf.key]} />
                         </td>
                       ))}
                       <td className="py-4 px-3 text-center" onClick={(e) => e.stopPropagation()}>
@@ -581,7 +581,7 @@ export default function App() {
                           </td>
                           {compareTimeframes.map((tf) => (
                             <td key={tf.key} className={`py-3.5 px-3 text-center tabular-nums text-sm ${panelSortKey === tf.key ? 'bg-gold-soft/50 font-semibold text-slate-900' : ''}`}>
-                              <span dir="ltr">{pct(fund.returns[tf.key])}</span>
+                              <Return value={fund.returns[tf.key]} />
                             </td>
                           ))}
                         </tr>
@@ -592,7 +592,7 @@ export default function App() {
                                                 <span>ממוצע הקטגוריה</span>
                       </div></td>
                       {compareTimeframes.map((tf) => (
-                        <td key={tf.key} className="py-4 px-3 text-center tabular-nums text-sm font-semibold"><span dir="ltr">{pct(categoryAverages[tf.key])}</span></td>
+                        <td key={tf.key} className="py-4 px-3 text-center tabular-nums text-sm font-semibold"><Return value={categoryAverages[tf.key]} /></td>
                       ))}
                     </tr>
                   </tbody>
@@ -623,7 +623,7 @@ export default function App() {
                 <Search className="absolute right-3.5 inset-y-0 my-auto h-4 w-4 text-slate-400" />
                 <input type="text" data-autofocus aria-label="חיפוש קופה" value={addFundSearch} onChange={(e) => setAddFundSearch(e.target.value)}
                   placeholder="שם קופה, חברה או קוד"
-                  className="field h-11 w-full pl-4 pr-10 bg-slate-50 border border-slate-300 rounded-lg text-sm max-md:text-base text-slate-800 placeholder-slate-600 focus:bg-white transition" />
+                  className="field h-11 w-full pl-4 pr-10 bg-slate-50 border border-line-strong rounded-lg text-sm max-md:text-base text-slate-800 placeholder-slate-600 focus:bg-white transition" />
               </div>
               <div className="flex items-center gap-2 overflow-x-auto">
                 {TYPE_FILTERS.map((type) => (
@@ -647,7 +647,7 @@ export default function App() {
                       <span className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full border border-slate-200 flex-shrink-0">{fund.type}</span>
                       {fund.isOwned && <span className="inline-flex items-center gap-1 text-xs font-bold bg-slate-200 text-slate-900 px-2 py-0.5 rounded-full flex-shrink-0"><Check className="w-3 h-3" aria-hidden="true" />בתיק</span>}
                     </div>
-                    <div className="text-xs text-slate-600 mt-0.5">{fund.company} · {fund.category} · <span className="whitespace-nowrap">שנה: <strong dir="ltr" className="tabular-nums text-slate-900">{pct(fund.returns.y1)}</strong></span></div>
+                    <div className="text-xs text-slate-600 mt-0.5">{fund.company} · {fund.category} · <span className="whitespace-nowrap">שנה: <strong className="text-slate-900"><Return value={fund.returns.y1} /></strong></span></div>
                   </div>
                   {fund.isOwned
                     ? <Button size="sm" onClick={() => setRemoving(fund)} className="w-32 flex-shrink-0"><Trash2 className="w-4 h-4" />הסרה</Button>
@@ -683,12 +683,12 @@ export default function App() {
                   </div>
                   <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
                     <span className="text-xs font-semibold text-slate-600 block">מדד שארפ</span>
-                    <div className="mt-1"><span className="text-2xl font-extrabold text-slate-900">{deepDive.sharpeRatio ?? '—'}</span></div>
+                    <div className="mt-1"><span className="text-2xl font-extrabold text-slate-900">{deepDive.sharpeRatio ?? <NoData />}</span></div>
                     <p className="text-xs text-slate-600 mt-1">תשואה ביחס לסיכון</p>
                   </div>
                   <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
                     <span className="text-xs font-semibold text-slate-600 block">דמי ניהול ממוצעים</span>
-                    <div className="mt-1"><span className="text-2xl font-extrabold text-slate-900">{deepDive.avgMgmtFee}</span></div>
+                    <div className="mt-1"><span className="text-2xl font-extrabold text-slate-900">{!deepDive.avgMgmtFee || deepDive.avgMgmtFee === '—' ? <NoData /> : deepDive.avgMgmtFee}</span></div>
                   </div>
                 </div>
 
@@ -714,9 +714,9 @@ export default function App() {
                         return (
                           <tr key={m.month} className={result.row}>
                             <td className="py-2.5 px-4 tabular-nums text-sm text-slate-600">{m.month}</td>
-                            <td className="py-2.5 px-3 text-center tabular-nums text-sm font-bold text-slate-900"><span dir="ltr">{pct(m.fundReturn)}</span></td>
-                            <td className="py-2.5 px-3 text-center tabular-nums text-sm text-slate-600"><span dir="ltr">{pct(m.catAvg)}</span></td>
-                            <td className={`py-2.5 px-3 text-center tabular-nums text-sm font-bold ${result.text}`}><span dir="ltr">{pct(diff, true)}</span></td>
+                            <td className="py-2.5 px-3 text-center tabular-nums text-sm font-bold text-slate-900"><Return value={m.fundReturn} /></td>
+                            <td className="py-2.5 px-3 text-center tabular-nums text-sm text-slate-600"><Return value={m.catAvg} /></td>
+                            <td className={`py-2.5 px-3 text-center tabular-nums text-sm font-bold ${result.text}`}><Return value={diff} signed /></td>
                             <td className="py-2.5 px-4 text-center hidden sm:table-cell">
                               <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${result.pill}`}>{result.label}</span>
                             </td>
@@ -739,7 +739,7 @@ export default function App() {
             <p className="text-xs text-slate-600 mt-1 mb-3">{renaming.fund.name} · קוד {renaming.fund.code}</p>
             <input data-autofocus aria-label="שם הקופה" value={renaming.value}
               onChange={(e) => setRenaming({ ...renaming, value: e.target.value })}
-              className="field h-11 w-full border border-slate-300 rounded-lg px-3 text-sm max-md:text-base" />
+              className="field h-11 w-full border border-line-strong rounded-lg px-3 text-sm max-md:text-base" />
             {saveFailed === 'dialog' && <ErrorNotice className="mt-3">{SAVE_FAILED}</ErrorNotice>}
             <div className="flex gap-2 mt-4">
               <Button type="submit" variant="primary" busy={rowBusy} disabled={!renaming.value.trim()} className="flex-1">שמירה</Button>
@@ -840,7 +840,7 @@ function TimeframePicker({ selected, onToggle, compact = false }) {
     <div className="inline-block flex-shrink-0">
       <button ref={btnRef} onClick={toggle} aria-haspopup="dialog" aria-expanded={!!pos} title="בחירת טווחי זמן להשוואה" aria-label={compact ? 'בחירת טווחים' : undefined}
         className={`tap h-9 inline-flex items-center gap-1.5 text-sm font-semibold px-3 rounded-lg border transition cursor-pointer ${
-          pos ? 'bg-slate-100 border-slate-300 text-slate-900' : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'}`}>
+          pos ? 'bg-slate-100 border-slate-900 text-slate-900' : 'bg-white border-line-strong text-slate-600 hover:border-slate-900'}`}>
         <SlidersHorizontal className={compact ? 'w-5 h-5' : 'w-4 h-4'} />
         {!compact && <span>טווחים</span>}
         {!compact && !isDefaultTimeframes(selected) && <span className="text-xs font-bold bg-slate-900 text-amber-400 rounded-full px-1.5">{selected.length}</span>}
@@ -892,7 +892,7 @@ function JoinMonth({ fund, onSetJoin, prefix, empty }) {
           aria-invalid={text.trim() !== '' && parseMonth(text) === null}
           onChange={(e) => setDraft(e.target.value)} onBlur={commit}
           onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
-          className="field tap h-9 w-24 px-1.5 text-center font-semibold text-slate-800 text-sm max-md:text-base border border-slate-300 rounded-lg aria-[invalid=true]:border-status-lag" />
+          className="field tap h-9 w-24 px-1.5 text-center font-semibold text-slate-800 text-sm max-md:text-base border border-line-strong rounded-lg aria-[invalid=true]:border-status-lag" />
       </label>
     );
   }
@@ -919,7 +919,7 @@ function JoinReturn({ fund }) {
   const late = lateStart(fund.joinDate, fund.sinceFrom);
   return (
     <span className="inline-block text-center">
-      <span dir="ltr" className={`tabular-nums text-sm font-bold ${v == null ? 'text-slate-600' : 'text-slate-900'}`}>{pct(v)}</span>
+      <span className="text-sm font-bold text-slate-900"><Return value={v} /></span>
       {late && (
         <span title="אין נתונים רציפים לקופה לפני החודש הזה, ולכן זו לא התשואה המלאה מאז ההצטרפות"
           className="block text-xs text-slate-600 whitespace-nowrap">רק מאז {ymSlash(late)}</span>
@@ -1019,7 +1019,7 @@ function FundCard({ fund, timeframes, onCompare, onDeep, onSetJoin, joinFailed, 
           return (
             <div key={tf.key} className="bg-slate-50 rounded-lg px-2 py-1.5 text-center">
               <div className="text-xs text-slate-600 font-medium">{tf.label}</div>
-              <div dir="ltr" className={`tabular-nums text-sm font-bold ${v == null ? 'text-slate-600' : 'text-slate-900'}`}>{pct(v)}</div>
+              <div className="text-sm font-bold text-slate-900"><Return value={v} /></div>
             </div>
           );
         })}
@@ -1096,10 +1096,14 @@ function MobileCompareSheet({ focusedFund, peers, loading, onRetry, timeframes, 
   );
 }
 
-function Return({ value }) {
-  return value == null
-    ? <span role="img" aria-label="אין נתון" className="text-slate-600">—</span>
-    : <span dir="ltr" className="tabular-nums">{pct(value)}</span>;
+// קו במקום מספר. קורא מסך אומר "אין נתון" ולא מדלג על הקו.
+function NoData() {
+  return <span role="img" aria-label="אין נתון" className="text-slate-600">—</span>;
+}
+
+// תשואה, או פער מהממוצע (signed: עם פלוס או מינוס).
+function Return({ value, signed = false }) {
+  return value == null ? <NoData /> : <span dir="ltr" className="tabular-nums">{pct(value, signed)}</span>;
 }
 
 function PeerRow({ fund, rank, sortKey, avg }) {
@@ -1114,7 +1118,7 @@ function PeerRow({ fund, rank, sortKey, avg }) {
       </div>
       <div className="flex-shrink-0 text-end">
         <div className="text-sm font-semibold text-slate-900"><Return value={value} /></div>
-        {gap != null && <div className={`text-xs font-medium tabular-nums ${gapColor(gap)}`}><span dir="ltr">{pct(gap, true)}</span><span className="sr-only"> מהממוצע</span></div>}
+        {gap != null && <div className={`text-xs font-medium tabular-nums ${gapColor(gap)}`}><Return value={gap} signed /><span className="sr-only"> מהממוצע</span></div>}
       </div>
     </li>
   );
