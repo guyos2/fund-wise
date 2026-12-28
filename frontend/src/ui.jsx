@@ -1,5 +1,5 @@
 import React from 'react';
-import { Loader2, X } from 'lucide-react';
+import { Check, Loader2, X } from 'lucide-react';
 
 // הרכיבים הקטנים שחוזרים בכל המסכים. הצבעים, הגדלים והפינות מוגדרים ב-index.css.
 
@@ -30,6 +30,20 @@ export function CloseButton({ onClick, className = '' }) {
     <button type="button" onClick={onClick} aria-label="סגירה"
       className={`tap inline-flex items-center justify-center flex-shrink-0 w-9 h-9 -my-1 -me-1 text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 rounded-lg transition cursor-pointer ${className}`}><X className="w-5 h-5" /></button>
   );
+}
+
+// בחירה אחת מתוך כמה: תקופה בהשוואה, סוג קופה בחיפוש. הנבחר מסומן גם בווי, לא רק בצבע.
+export function FilterChip({ selected, onClick, children }) {
+  return (
+    <button type="button" onClick={onClick} aria-pressed={selected}
+      className={`h-9 max-md:h-11 px-3 inline-flex items-center gap-1 flex-shrink-0 whitespace-nowrap rounded-full text-sm font-bold transition cursor-pointer ${selected ? 'bg-slate-900 text-amber-400' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
+      {selected && <Check className="w-4 h-4" aria-hidden="true" />}{children}
+    </button>
+  );
+}
+
+export function MineTag({ className = '' }) {
+  return <span className={`inline-block whitespace-nowrap text-xs bg-mine text-white font-bold px-2 py-0.5 rounded-full ${className}`}>הקופה שלי</span>;
 }
 
 // שגיאה בתוך המסך, ליד מה שלא הצליח.

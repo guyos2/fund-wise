@@ -4,6 +4,10 @@
    גודל טקסט: 12, 14, 16, 18, 20, 24, 28, 34 (ובעמוד הבית גם 52). פינות: lg=8, xl=12, 2xl=16, full. */
 @theme {
   --color-amber-400: #fbbf24; /* הזהב של המותג, כמו בעמוד הבית ובסמל */
+  --color-gold-soft: #fef3c7; /* שורת הממוצע ועמודה ממוינת. הטקסט עליו: gold-ink */
+  --color-gold-ink: #78350f;
+  --color-mine: #2563eb; /* רק הקופה של המשתמשים, בתוך השוואה */
+  --color-mine-soft: #eff6ff;
   --color-status-top: #047857;
   --color-status-top-soft: #d1fae5;
   --color-status-avg: #b45309;

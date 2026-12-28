@@ -13,7 +13,7 @@ import UpdateNotice from './UpdateNotice';
 import Dialog, { useDialog } from './Dialog';
 import LogoMark from './LogoMark';
 import Wordmark from './Wordmark';
-import { Button, CloseButton, ErrorNotice } from './ui';
+import { Button, CloseButton, ErrorNotice, FilterChip, MineTag } from './ui';
 import {
   STATUS, fundStatus, computeKpiStats, filterWatchlist,
   TIMEFRAMES, TIMEFRAMES_STORAGE_KEY, parseTimeframes, toggleTimeframe, defaultSortKey, isDefaultTimeframes,
@@ -182,7 +182,8 @@ export default function App() {
     return out;
   }, [categoryPeers, activeTimeframes]);
 
-  const place = useMemo(() => placeOf(categoryPeers, focusedFund?.id, panelSortKey), [categoryPeers, focusedFund, panelSortKey]);
+  const panelPeriod = meta?.[focusedFund?.dataset]?.periodLabel;
+  const panelSource = `${panelPeriod ? `הנתונים נכונים ל${panelPeriod} · ` : ''}מקור: ${sourceName(focusedFund?.dataset)}, רשות שוק ההון`;
   const joinNote = !panelJoinDate ? null : panelLateStart
     ? `הצטרפת ב-${ymSlash(panelJoinDate)}, אבל אין נתונים רציפים לקופה לפני ${ymSlash(panelLateStart)}. לכן כל הקופות נמדדות מאז ${ymSlash(panelLateStart)}`
     : `עמודת "מאז הצטרפות" מציגה את תשואת כל קופה מאז ההצטרפות שלך ב-${ymSlash(panelJoinDate)}`;
@@ -502,7 +503,7 @@ export default function App() {
         <MobileCompareSheet
           focusedFund={focusedFund} peers={sortedPeers} loading={panelLoading} onRetry={panelError && (() => openComparisonPanel(panelError))} timeframes={compareTimeframes}
           sortKey={panelSortKey} setSortKey={(k) => { setPanelSortKey(k); setPanelSortDirection('desc'); }}
-          averages={categoryAverages} picker={<TimeframePicker compact selected={visibleTf} onToggle={toggleTf} />} place={place} peerCount={categoryPeers.length}
+          averages={categoryAverages} picker={<TimeframePicker compact selected={visibleTf} onToggle={toggleTf} />} peerCount={categoryPeers.length} source={panelSource}
           lateStartNote={panelLateStart && panelSortKey === 'sinceJoin' ? joinNote : null}
           onClose={closePanel} />
       )}
@@ -531,18 +532,17 @@ export default function App() {
                 <p className="mt-1 text-base font-bold text-slate-900">{fundName(focusedFund)}</p>
                 <p className="text-xs text-slate-600">קוד {focusedFund.code} · <bdi>{focusedFund.category}</bdi> · {categoryPeers.length} קופות</p>
               </div>
-              <ComparePlace place={place} avg={categoryAverages[panelSortKey]} period={compareTimeframes.find((t) => t.key === panelSortKey)?.label} className="w-96 flex-shrink-0" />
               <CloseButton onClick={closePanel} />
             </div>
 
-            <div className="px-6 py-2.5 bg-blue-50/80 border-b border-blue-100 text-xs text-blue-900 flex items-center justify-between gap-2 flex-wrap">
+            <div className="px-6 py-3 border-b border-slate-200 text-xs text-slate-600 flex items-center justify-between gap-2 flex-wrap">
               {joinNote && (
-                <div className="flex items-center gap-2"><Info className="w-4 h-4 text-blue-600 flex-shrink-0" />
+                <div className="flex items-center gap-2"><Info className="w-4 h-4 text-slate-400 flex-shrink-0" />
                   <span>{joinNote}</span></div>
               )}
               <div className="ms-auto flex items-center gap-2">
               <TimeframePicker selected={visibleTf} onToggle={toggleTf} />
-              <span className="text-xs font-semibold text-blue-800 bg-white px-2.5 py-0.5 rounded-full border border-blue-200">
+              <span className="text-xs font-medium text-slate-600">
                 מיון לפי {compareTimeframes.find((t) => t.key === panelSortKey)?.label}, {panelSortDirection === 'desc' ? 'מהגבוה לנמוך' : 'מהנמוך לגבוה'}
               </span>
               </div>
@@ -558,11 +558,11 @@ export default function App() {
                         const isSorted = panelSortKey === tf.key;
                         return (
                           <th key={tf.key} aria-sort={!isSorted ? 'none' : panelSortDirection === 'desc' ? 'descending' : 'ascending'}
-                            className={`p-0 transition ${isSorted ? 'bg-amber-100/80 text-amber-950 font-extrabold' : 'hover:bg-slate-200/60'}`}>
+                            className={`p-0 transition ${isSorted ? 'bg-gold-soft text-gold-ink' : 'hover:bg-slate-200/60'}`}>
                             <button onClick={() => handlePanelSort(tf.key)}
                               className="w-full flex items-center justify-center gap-1 py-3.5 px-3 cursor-pointer select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-slate-900">
                               <span>{tf.label}</span>
-                              <ArrowUpDown aria-hidden="true" className={`w-3 h-3 ${isSorted ? 'text-amber-800 opacity-100' : 'opacity-30'}`} />
+                              <ArrowUpDown aria-hidden="true" className={`w-3 h-3 ${isSorted ? 'text-gold-ink opacity-100' : 'opacity-30'}`} />
                             </button>
                           </th>
                         );
@@ -574,27 +574,26 @@ export default function App() {
                       const isUserFund = fund.isOwned;
                       const isTop = fund.id === topPerformerId;
                       return (
-                        <tr key={fund.id} className={`transition ${isUserFund ? 'bg-blue-50/90 shadow-[inset_-4px_0_0_#2563eb] font-bold' : 'hover:bg-slate-50'}`}>
+                        <tr key={fund.id} className={`transition ${isUserFund ? 'bg-mine-soft shadow-[inset_-4px_0_0_var(--color-mine)]' : 'hover:bg-slate-50'}`}>
                           <td className="py-3.5 px-4">
                             <span className="font-bold text-slate-900">{fundName(fund)}</span>
-                            {isTop && <span className="mr-2 inline-block whitespace-nowrap text-xs bg-amber-400 text-slate-900 font-bold px-2 py-0.5 rounded-full">מקום 1</span>}
-                            {isUserFund && <span className="mr-2 inline-block whitespace-nowrap text-xs bg-blue-600 text-white font-bold px-2 py-0.5 rounded-full whitespace-nowrap">הקופה שלי</span>}
+                            {isTop && <span className="ms-2 inline-block whitespace-nowrap text-xs bg-amber-400 text-slate-900 font-bold px-2 py-0.5 rounded-full">מקום 1</span>}
+                            {isUserFund && <MineTag className="ms-2" />}
                           </td>
                           {compareTimeframes.map((tf) => (
-                            <td key={tf.key} className={`py-3.5 px-3 text-center tabular-nums text-sm ${panelSortKey === tf.key ? 'bg-amber-50/50 font-bold text-slate-900' : ''}`}>
+                            <td key={tf.key} className={`py-3.5 px-3 text-center tabular-nums text-sm ${panelSortKey === tf.key ? 'bg-gold-soft/50 font-semibold text-slate-900' : ''}`}>
                               <span dir="ltr">{pct(fund.returns[tf.key])}</span>
                             </td>
                           ))}
                         </tr>
                       );
                     })}
-                    <tr className="bg-amber-50 border-t-2 border-amber-300 font-bold text-amber-950">
+                    <tr className="bg-gold-soft font-bold text-gold-ink">
                       <td className="py-4 px-4"><div className="flex items-center gap-2">
-                        <span className="w-5 h-5 rounded-full bg-amber-200 text-amber-900 text-xs flex items-center justify-center font-bold">Ø</span>
-                        <span>ממוצע הקטגוריה</span>
+                                                <span>ממוצע הקטגוריה</span>
                       </div></td>
                       {compareTimeframes.map((tf) => (
-                        <td key={tf.key} className="py-4 px-3 text-center tabular-nums text-sm font-extrabold text-amber-900"><span dir="ltr">{pct(categoryAverages[tf.key])}</span></td>
+                        <td key={tf.key} className="py-4 px-3 text-center tabular-nums text-sm font-semibold"><span dir="ltr">{pct(categoryAverages[tf.key])}</span></td>
                       ))}
                     </tr>
                   </tbody>
@@ -603,7 +602,7 @@ export default function App() {
             </div>
 
             <div className="p-4 border-t border-slate-200 bg-slate-50 text-xs text-slate-600">
-              <span>מקור: {sourceName(focusedFund.dataset)}, רשות שוק ההון</span>
+              <span>{panelSource}</span>
               <Disclaimer className="mt-0.5" />
             </div>
           </>
@@ -627,10 +626,9 @@ export default function App() {
                   placeholder="שם קופה, חברה או קוד"
                   className="field h-11 w-full pl-4 pr-10 bg-slate-50 border border-slate-300 rounded-lg text-sm max-md:text-base text-slate-800 placeholder-slate-600 focus:bg-white transition" />
               </div>
-              <div className="flex items-center gap-1.5 overflow-x-auto max-md:min-h-11 pb-1 max-md:pb-0 text-xs">
+              <div className="flex items-center gap-2 overflow-x-auto">
                 {TYPE_FILTERS.map((type) => (
-                  <button key={type} onClick={() => setSelectedTypeFilter(type)} aria-pressed={selectedTypeFilter === type}
-                    className={`tap-area px-3 py-1 max-md:py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition cursor-pointer ${selectedTypeFilter === type ? 'bg-slate-900 text-amber-400' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>{type === 'הכל' ? 'הכול' : type}</button>
+                  <FilterChip key={type} onClick={() => setSelectedTypeFilter(type)} selected={selectedTypeFilter === type}>{type === 'הכל' ? 'הכול' : type}</FilterChip>
                 ))}
               </div>
             </div>
@@ -843,7 +841,7 @@ function TimeframePicker({ selected, onToggle, compact = false }) {
       <button ref={btnRef} onClick={toggle} aria-haspopup="dialog" aria-expanded={!!pos} title="בחירת טווחי זמן להשוואה" aria-label={compact ? 'בחירת טווחים' : undefined}
         className={`tap h-9 inline-flex items-center gap-1.5 text-sm font-semibold px-3 rounded-lg border transition cursor-pointer ${
           pos ? 'bg-slate-100 border-slate-300 text-slate-900' : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'}`}>
-        <SlidersHorizontal className="w-4 h-4" />
+        <SlidersHorizontal className={compact ? 'w-5 h-5' : 'w-4 h-4'} />
         {!compact && <span>טווחים</span>}
         {!compact && !isDefaultTimeframes(selected) && <span className="text-xs font-bold bg-slate-900 text-amber-400 rounded-full px-1.5">{selected.length}</span>}
       </button>
@@ -1040,40 +1038,14 @@ function FundCard({ fund, timeframes, onCompare, onDeep, onSetJoin, joinFailed, 
 const COMPARE_TITLE = 'השוואה לקופות בקטגוריה';
 const fundName = (fund) => fund.name.replace('S&P 500', 'S&P\u00a0500');
 
-// התשובה בקצרה, לפני הרשימה: באיזה מקום הקופה, כמה הניבה ומה הפער מהממוצע.
-function ComparePlace({ place, avg, period, className = '' }) {
-  const gap = place.value != null && avg != null ? place.value - avg : null;
-  const cells = [
-    ['מקום בדירוג', place.rank == null ? '—' : <>{place.rank} <span className="text-xs font-medium text-slate-600">מתוך {place.total}</span></>, 'text-slate-900'],
-    ['תשואה', <span dir="ltr">{pct(place.value)}</span>, 'text-slate-900'],
-    ['פער מהממוצע', <span dir="ltr">{pct(gap, true)}</span>, gapColor(gap)],
-  ];
-  return (
-    <section aria-label={`הקופה שלי, ${period}`} className={className}>
-      <dl className="grid grid-cols-3 rounded-xl border border-slate-200 bg-white divide-x divide-slate-200 text-center">
-        {cells.map(([label, value, color]) => (
-          <div key={label} className="px-1 py-2.5">
-            <dt className="text-xs text-slate-600">{label}</dt>
-            <dd className={`mt-0.5 text-lg font-extrabold tabular-nums whitespace-nowrap ${color}`}>{value}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-  );
-}
-
-function MobileCompareSheet({ focusedFund, peers, loading, onRetry, timeframes, sortKey, setSortKey, averages, place, peerCount, lateStartNote, picker, onClose }) {
-  const tf = timeframes.find((t) => t.key === sortKey);
+function MobileCompareSheet({ focusedFund, peers, loading, onRetry, timeframes, sortKey, setSortKey, averages, peerCount, source, lateStartNote, picker, onClose }) {
   const ref = useDialog(true, onClose);
   const avg = averages[sortKey];
-  // הממוצע יושב ברשימה במקום שלו, בין מי שמעליו למי שמתחתיו.
-  const below = peers.findIndex((f) => f.returns[sortKey] == null || f.returns[sortKey] < avg);
-  const avgAt = below === -1 ? peers.length : below;
   return (
     <div ref={ref} role="dialog" aria-modal="true" aria-label={COMPARE_TITLE} tabIndex={-1}
       className="md:hidden fixed inset-0 z-50 bg-slate-100 flex flex-col outline-none" dir="rtl">
-      <div className="bg-white px-4 py-2 flex items-center justify-between gap-2 flex-shrink-0 border-b border-slate-200">
-        <h2 className="text-lg font-extrabold text-slate-900">{COMPARE_TITLE}</h2>
+      <div className="bg-slate-50 px-4 py-2 flex items-center justify-between gap-2 flex-shrink-0 border-b border-slate-200">
+        <h2 className="text-xl font-extrabold text-slate-900">{COMPARE_TITLE}</h2>
         <CloseButton onClick={onClose} />
       </div>
 
@@ -1085,43 +1057,36 @@ function MobileCompareSheet({ focusedFund, peers, loading, onRetry, timeframes, 
         <div className="flex-1 overflow-y-auto">
           <div className="bg-white px-4 pt-4 pb-1">
             <h3 className="text-base font-bold text-slate-900">{fundName(focusedFund)}</h3>
-            <p className="mt-0.5 text-xs text-slate-600"><bdi>{focusedFund.category}</bdi> · {peerCount} קופות</p>
+            <p className="text-xs font-medium text-slate-600"><bdi>{focusedFund.category}</bdi> · {peerCount} קופות</p>
           </div>
-          <div className="sticky top-0 z-10 bg-white border-b border-slate-200 pe-4 py-2 flex items-center gap-2">
-            <div role="group" aria-label="תקופה" className="flex-1 flex items-center gap-1.5 overflow-x-auto min-h-11 min-w-0 ps-4">
+          <div className="sticky top-0 z-10 bg-white border-b border-slate-200 pe-4 py-3 flex items-center gap-2">
+            <div role="group" aria-label="תקופה" className="flex-1 flex items-center gap-2 overflow-x-auto min-w-0 ps-4">
               {timeframes.map((t) => (
-                <button key={t.key} onClick={() => setSortKey(t.key)} aria-pressed={sortKey === t.key}
-                  className={`tap-area whitespace-nowrap text-sm font-bold px-3 py-1.5 rounded-full flex-shrink-0 cursor-pointer ${sortKey === t.key ? 'bg-slate-900 text-amber-400' : 'bg-slate-100 text-slate-600'}`}>
-                  {t.label}
-                </button>
+                <FilterChip key={t.key} onClick={() => setSortKey(t.key)} selected={sortKey === t.key}>{t.label}</FilterChip>
               ))}
             </div>
             {picker}
           </div>
 
           <div className="p-4 space-y-4">
-            <ComparePlace place={place} avg={avg} period={tf?.label} />
-            {lateStartNote && <p className="text-xs text-slate-600">{lateStartNote}</p>}
+            {lateStartNote && <p className="text-xs font-medium text-slate-600">{lateStartNote}</p>}
 
-            <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-              <div className="px-3 py-2.5 bg-slate-50 border-b border-slate-200 flex items-end justify-between gap-3">
-                <h3 className="text-sm font-bold text-slate-900">דירוג · {tf?.label}</h3>
-                <span className="text-xs text-slate-600">תשואה ופער מהממוצע</span>
+            <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+              <div className="px-4 py-2 bg-slate-50 border-b border-slate-200 flex justify-between gap-3 text-xs font-medium text-slate-600">
+                <span>שם הקופה</span>
+                <span>תשואה ופער מהממוצע</span>
               </div>
               <ol className="divide-y divide-slate-200">
-                {peers.slice(0, avgAt).map((fund) => <PeerRow key={fund.id} fund={fund} peers={peers} sortKey={sortKey} avg={avg} />)}
-                {avg != null && (
-                  <li className="px-3 py-2.5 bg-amber-50 flex items-center justify-between gap-3 text-sm text-amber-900">
-                    <span className="ps-9 font-bold">ממוצע הקטגוריה</span>
-                    <span dir="ltr" className="tabular-nums font-extrabold">{pct(avg)}</span>
-                  </li>
-                )}
-                {peers.slice(avgAt).map((fund) => <PeerRow key={fund.id} fund={fund} peers={peers} sortKey={sortKey} avg={avg} />)}
+                {peers.map((fund) => <PeerRow key={fund.id} fund={fund} rank={placeOf(peers, fund.id, sortKey).rank} sortKey={sortKey} avg={avg} />)}
               </ol>
+              <div className="px-4 py-3 bg-gold-soft text-gold-ink flex items-center justify-between gap-3 text-sm font-bold">
+                <span>ממוצע הקטגוריה</span>
+                <Return value={avg} />
+              </div>
             </div>
 
-            <div className="text-center text-xs text-slate-600 pb-4 space-y-1">
-              <p>מקור: {sourceName(focusedFund.dataset)}, רשות שוק ההון</p>
+            <div className="text-xs text-slate-600">
+              <p>{source}</p>
               <Disclaimer />
             </div>
           </div>
@@ -1131,20 +1096,25 @@ function MobileCompareSheet({ focusedFund, peers, loading, onRetry, timeframes, 
   );
 }
 
-function PeerRow({ fund, peers, sortKey, avg }) {
-  const { value, rank } = placeOf(peers, fund.id, sortKey);
+function Return({ value }) {
+  return value == null
+    ? <span role="img" aria-label="אין נתון" className="text-slate-600">—</span>
+    : <span dir="ltr" className="tabular-nums">{pct(value)}</span>;
+}
+
+function PeerRow({ fund, rank, sortKey, avg }) {
+  const value = fund.returns[sortKey];
   const gap = value != null && avg != null ? value - avg : null;
-  const mine = fund.isOwned;
   return (
-    <li className={`px-3 py-3 flex items-center gap-3 ${mine ? 'bg-blue-50 shadow-[inset_-4px_0_0_#2563eb]' : ''}`}>
-      <span className={`w-6 h-6 flex-shrink-0 inline-flex items-center justify-center rounded-full text-sm font-bold tabular-nums ${rank === 1 ? 'bg-amber-400 text-slate-900' : 'text-slate-600'}`}>{rank ?? '—'}</span>
+    <li className={`px-4 py-3 flex items-center gap-3 ${fund.isOwned ? 'bg-mine-soft shadow-[inset_-4px_0_0_var(--color-mine)]' : ''}`}>
+      <span className={`w-6 h-6 flex-shrink-0 inline-flex items-center justify-center rounded-full text-sm font-bold tabular-nums ${rank === 1 ? 'bg-amber-400 text-slate-900' : 'text-slate-600'}`}>{rank}</span>
       <div className="flex-1 min-w-0">
-        <div className={`text-sm text-slate-900 text-balance ${mine ? 'font-bold' : 'font-medium'}`}>{fundName(fund)}</div>
-        {mine && <span className="mt-1 inline-block text-xs bg-blue-600 text-white font-bold px-2 py-0.5 rounded-full">הקופה שלי</span>}
+        <div className="text-sm font-bold text-slate-900 text-balance">{fundName(fund)}</div>
+        {fund.isOwned && <MineTag className="mt-1" />}
       </div>
-      <div className="text-left flex-shrink-0 tabular-nums">
-        <div dir="ltr" className={`text-base font-bold ${value == null ? 'text-slate-600' : 'text-slate-900'}`}>{pct(value)}</div>
-        {gap != null && <div className={`text-xs font-bold ${gapColor(gap)}`}><span dir="ltr">{pct(gap, true)}</span><span className="sr-only"> מהממוצע</span></div>}
+      <div className="flex-shrink-0 text-end">
+        <div className="text-sm font-semibold text-slate-900"><Return value={value} /></div>
+        {gap != null && <div className={`text-xs font-medium tabular-nums ${gapColor(gap)}`}><span dir="ltr">{pct(gap, true)}</span><span className="sr-only"> מהממוצע</span></div>}
       </div>
     </li>
   );
