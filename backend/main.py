@@ -17,7 +17,7 @@ import requests
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import JSONResponse
-from pydantic import AfterValidator, BaseModel, StringConstraints
+from pydantic import AfterValidator, BaseModel, BeforeValidator, Field, StringConstraints
 
 # טעינת backend/.env לפני ייבוא config (שקורא STORAGE_BACKEND בזמן import).
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
@@ -27,11 +27,13 @@ sys.path.insert(0, ROOT_DIR)
 import cma_api
 import config
 import datasource
+import fund_list
 import fund_search
 import peer_ranking
 import returns
 import tracks
 import updates
+from models import UserProduct
 from storage import get_storage
 
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "")
@@ -477,24 +479,109 @@ def delete_account(user: dict = Depends(current_user)):
     return {"ok": True}
 
 
+# מספר קופה יכול להגיע גם כמספר ולא רק כטקסט.
+FundId = Annotated[str, BeforeValidator(lambda v: str(v) if type(v) is int else v),
+                   StringConstraints(strip_whitespace=True, min_length=1, max_length=20)]
+
+
 class WatchItem(BaseModel):
-    dataset: str
-    fund_id: str
+    dataset: Optional[str] = None  # לא חובה: מספר הקופה מספיק
+    fund_id: FundId
     nickname: Optional[Nickname] = None
     join_date: JoinDate = None  # YYYYMM
 
 
+def _all_items() -> list:
+    return [(ds, q) for ds in config.DATASETS for q in _period_quotes(ds, _latest(ds))]
+
+
+def _option(dataset: str, q, owned: dict) -> dict:
+    """קופה לבחירה מתוך רשימה, בלי תשואות. owned: {(dataset, fund_id): UserProduct}."""
+    product = owned.get((dataset, q.fund_id))
+    return {
+        "id": f"{dataset}-{q.fund_id}", "dataset": dataset, "fund_id": q.fund_id,
+        "name": q.fund_name, "company": q.managing_corp, "category": _category_of(q),
+        "type": _product_type(q.classification, dataset),
+        "isOwned": product is not None, "joinDate": _join_date(product) if product else None,
+    }
+
+
+def _add_item(uid: str, item: WatchItem, items: list, owned: dict) -> dict:
+    """מוסיף קופה אחת. קופה שכבר בתיק לא מוכפלת, אבל חודש הצטרפות חדש שנשלח נשמר."""
+    found = fund_list.by_id(items, item.fund_id, item.dataset)
+    if not found:
+        return {"fund_id": item.fund_id, "status": "not_found"}
+    if len(found) > 1:
+        return {"fund_id": item.fund_id, "status": "ambiguous",
+                "options": [_option(ds, q, owned) for ds, q in found]}
+    dataset, q = found[0]
+    result = {"dataset": dataset, "fund_id": q.fund_id, "name": q.fund_name}
+    product = owned.get((dataset, q.fund_id))
+    if product is None:
+        pid = store.add_product(uid, dataset, q.fund_id, item.nickname or q.fund_name, item.join_date)
+        owned[(dataset, q.fund_id)] = UserProduct(pid, uid, dataset, q.fund_id, q.fund_name, item.join_date)
+        return {**result, "status": "added"}
+    if item.join_date and item.join_date != product.join_date:
+        store.set_join_date(product.id, item.join_date)
+        product.join_date = item.join_date
+        return {**result, "status": "updated"}
+    return {**result, "status": "already"}
+
+
+def _owned_products(uid: str) -> dict:
+    return {(p.dataset, p.fund_id): p for p in store.get_user_products(uid)}
+
+
 @app.post("/api/watchlist")
 def add_watch(item: WatchItem, user: dict = Depends(current_user)):
+    """מוסיף קופה לתיק לפי מספר קופה."""
     uid = user["id"]
-    for p in store.get_user_products(uid):
-        if p.dataset == item.dataset and p.fund_id == item.fund_id:
-            return {"ok": True, "already": True}
-    q = _find_quote(item.dataset, item.fund_id)
-    if q is None:
+    result = _add_item(uid, item, _all_items(), _owned_products(uid))
+    if result["status"] == "not_found":
         raise HTTPException(404, "הקופה לא נמצאה")
-    store.add_product(uid, item.dataset, item.fund_id, item.nickname or q.fund_name, item.join_date)
-    return {"ok": True}
+    if result["status"] == "ambiguous":
+        raise HTTPException(409, {"message": "המספר מתאים ליותר מקופה אחת. צריך לציין dataset",
+                                  "options": result["options"]})
+    return {"ok": True, "already": result["status"] != "added", **result}
+
+
+class FundListText(BaseModel):
+    text: str = Field(max_length=20_000)
+
+
+@app.post("/api/watchlist/match")
+def match_list(body: FundListText, user: dict = Depends(current_user)):
+    """מתאים רשימה חופשית (שורה לכל קופה: מספר או שם, ואפשר חודש הצטרפות) לקופות. לא שומר כלום."""
+    entries = fund_list.parse(body.text)
+    items, owned = _all_items(), _owned_products(user["id"])
+
+    def search_all(query):
+        return fund_search.search(items, query, _product_type, main_companies=MAJOR_COMPANIES, limit=None)
+
+    out = []
+    for e in entries[:fund_list.MAX_ENTRIES]:
+        status, hits = fund_list.match(e, items, search_all)
+        try:
+            join_date, bad_date = _valid_join_date(e.month), False
+        except ValueError:
+            join_date, bad_date = None, True
+        out.append({"text": e.text, "status": status, "joinDate": join_date, "invalidJoinDate": bad_date,
+                    "options": [_option(ds, q, owned) for ds, q in hits[:fund_list.MAX_OPTIONS]],
+                    "moreOptions": len(hits) > fund_list.MAX_OPTIONS})
+    return {"items": out, "skipped": max(0, len(entries) - fund_list.MAX_ENTRIES)}
+
+
+class WatchItems(BaseModel):
+    items: Annotated[list[WatchItem], Field(min_length=1, max_length=fund_list.MAX_ENTRIES)]
+
+
+@app.post("/api/watchlist/bulk")
+def add_many(body: WatchItems, user: dict = Depends(current_user)):
+    """מוסיף כמה קופות. status לכל קופה: added / updated (חודש ההצטרפות) / already /
+    not_found / ambiguous. אפשר לשלוח שוב את אותה רשימה בלי ליצור כפילויות."""
+    uid = user["id"]
+    items, owned = _all_items(), _owned_products(uid)
+    return {"results": [_add_item(uid, item, items, owned) for item in body.items]}
 
 
 class JoinDateItem(BaseModel):
@@ -538,8 +625,7 @@ def rename_watch(dataset: str, fund_id: str, item: RenameItem, user: dict = Depe
 @app.get("/api/search")
 def search(q: str = "", type: str = "הכל", limit: int = 50, user: dict = Depends(current_user)):
     owned = _owned_set(user["id"])
-    items = ((ds, quote) for ds in config.DATASETS for quote in _period_quotes(ds, _latest(ds)))
-    hits = fund_search.search(items, q, _product_type, main_companies=MAJOR_COMPANIES,
+    hits = fund_search.search(_all_items(), q, _product_type, main_companies=MAJOR_COMPANIES,
                               type_filter=type, limit=limit)
     return [_fund_dict(quote, ds, owned, with_trailing=False) for ds, quote in hits]
 

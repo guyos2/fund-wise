@@ -5,11 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>גמלע Wise · לדעת איפה הכסף שלך עומד</title>
   <meta name="description" content="השוואה חודשית של קרן ההשתלמות, הגמל והפנסיה שלך מול הקופות של 12 החברות המרכזיות באותו מסלול. התקנה במחשב, פרטית, בחינם ובלי חשבון." />
+  <!-- העמוד מוגש בשתי כתובות. canonical אומר למנועי החיפוש איזו מהן להציג. -->
+  <link rel="canonical" href="https://gemelwise.vercel.app/" />
+  <link rel="alternate" type="text/plain" title="Instructions for AI agents" href="https://gemelwise.vercel.app/llms.txt" />
   <script>
     // הקובץ הזה הוא עמוד הבית גם ב-GitHub Pages וגם בגרסת הענן (tools/build_cloud.sh).
     // בענן: מי שכבר מחובר, או חוזר מהתחברות, עובר ישר לאפליקציה.
     const IS_CLOUD = !/\.github\.io$/.test(location.hostname) && location.protocol !== 'file:';
-    if (IS_CLOUD && (/[?&](code|token_hash|error)=/.test(location.search)
+    // קישור עם רשימת קופות (#add=154,2184) שייך גם הוא לאפליקציה.
+    if (IS_CLOUD && (/[?&](code|token_hash|error)=/.test(location.search) || /^#add=/.test(location.hash)
         || Object.keys(localStorage).some((k) => /^sb-.+-auth-token$/.test(k)))) {
       location.replace('/app' + location.search + location.hash);
     }

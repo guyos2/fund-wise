@@ -23,7 +23,7 @@ function GoogleIcon() {
   );
 }
 
-export default function Login({ linkError }) {
+export default function Login({ linkError, pendingList }) {
   const [email, setEmail] = useState('');
   const [sentTo, setSentTo] = useState(null);
   const [wait, setWait] = useState(0);
@@ -85,6 +85,7 @@ export default function Login({ linkError }) {
             </div>
           ) : (<>
             <h1 className="text-4xl font-black">כניסה לחשבון</h1>
+            {pendingList && <p className="mt-2 text-lg leading-relaxed text-slate-700">רשימת הקופות מהקישור תוצג לאישור אחרי הכניסה.</p>}
             {EMAIL_LOGIN && <p className="mt-2 text-lg leading-relaxed text-slate-700">בלי סיסמה.</p>}
             {EMAIL_LOGIN && (<>
               <form onSubmit={sendLink} className="mt-7">

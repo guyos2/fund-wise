@@ -3,7 +3,7 @@
 מודול טהור (בלי רשת ובלי FastAPI). מקבל זוגות (dataset, FundQuote).
 """
 import re
-from typing import Iterable, List, Sequence, Tuple
+from typing import Iterable, List, Optional, Sequence, Tuple
 
 from models import FundQuote
 
@@ -12,7 +12,9 @@ _SP500 = re.compile(r"\bs\s*(?:&|1;|n)?\s*p\s*-?\s*(?=500|\b)")  # בפנסיה-
 _SPLIT = re.compile(r"[\s\-–,.()·/]+")
 
 # מילים שלא מבחינות בין קופות, ולכן לא נדרשות להתאמה (אלא אם זה כל מה שהוקלד).
-_FILLER = {"קרן", "קרנות", "קופה", "קופת", "קופות", "מסלול", "של", "לכל"}
+# המסלולים לפי גיל נקראים בכל חברה אחרת ("לבני 50 ומטה", "גילאי 50 ומטה"), והמספר מספיק.
+_FILLER = {"קרן", "קרנות", "קופה", "קופת", "קופות", "מסלול", "של", "לכל",
+           "גיל", "לגיל", "גילאי", "לגילאי", "גילאים", "בני", "לבני"}
 # שמות החברות מכילים את סוגי המוצר ("הראל פנסיה וגמל"), כך שבלי הניקוי
 # "הראל פנסיה" היה מתאים גם לכל קופות הגמל של הראל.
 _CORP_GENERIC = re.compile(r"^[ול]?(?:ה?פנסיה|ה?גמל|ה?השתלמות|קופות|קרנות|קרן|ניהול|חברה|מנהלת|בעמ)$")
@@ -47,6 +49,11 @@ def _query_tokens(query: str) -> List[str]:
     return [t for t in tokens if t not in _FILLER] or tokens
 
 
+def name_words(name: str) -> List[str]:
+    """המילים שמבחינות בין קופות, בלי תלות בסדר: שני ניסוחים של אותו שם יוצאים שווים."""
+    return sorted(_query_tokens(name))
+
+
 def is_main_company(corp: str, main_companies: Sequence[str]) -> bool:
     words = _words(normalize(corp))
     return any(all(_has_word(w, words) for w in _words(normalize(c))) for c in main_companies)
@@ -74,7 +81,7 @@ def track_rank(q: FundQuote) -> int:
 
 def search(items: Iterable[Tuple[str, FundQuote]], query: str, type_of, *,
            main_companies: Sequence[str], type_filter: str = "הכל",
-           limit: int = 50) -> List[Tuple[str, FundQuote]]:
+           limit: Optional[int] = 50) -> List[Tuple[str, FundQuote]]:
     """כל מילה בחיפוש חייבת להופיע, בכל סדר. type_of(classification, dataset) -> שם סוג המוצר.
 
     סדר התוצאות: קוד קופה מדויק, מילים שלמות לפני חלקיות, חברות מרכזיות,

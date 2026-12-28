@@ -482,3 +482,75 @@ def test_closed_funds_are_not_peers_unless_owned(client, main_mod, monkeypatch):
     assert client.get("/api/watchlist").json()[0]["catAvgY1"] == 12.68
     main_mod.store._p.append(UserProduct(id="p2", user_id="u1", dataset="gemel", fund_id="400", nickname="סגורה"))
     assert peers() == {"100", "200", "300", "400"}
+
+
+# ------------------------------------------------------- הוספת רשימת קופות ----
+class WritableStore(FakeStore):
+    def add_product(self, uid, dataset, fund_id, nickname, join_date=None):
+        self._p.append(UserProduct(f"p{len(self._p) + 1}", uid, dataset, fund_id, nickname, join_date))
+        return self._p[-1].id
+
+    def set_join_date(self, pid, join_date):
+        next(p for p in self._p if p.id == pid).join_date = join_date
+
+    def saved(self):
+        return {(p.dataset, p.fund_id): p.join_date for p in self._p}
+
+
+@pytest.fixture
+def writable(client, main_mod, monkeypatch):
+    monkeypatch.setattr(main_mod, "store", WritableStore())
+    return client
+
+
+@pytest.mark.parametrize("fund_id", ["200", 200, " 200 "])
+def test_fund_number_is_enough(writable, main_mod, fund_id):
+    r = writable.post("/api/watchlist", json={"fund_id": fund_id, "join_date": "202003"}).json()
+    assert (r["ok"], r["already"], r["dataset"], r["name"]) == (True, False, "gemel", "קרן 200")
+    assert main_mod.store.saved()[("gemel", "200")] == "202003"
+
+
+def test_number_in_both_sources_is_not_guessed(writable, main_mod, monkeypatch):
+    monkeypatch.setattr(main_mod.datasource, "period_records", lambda ds, p: [_rec("200", "הראל", 1.0)])
+    r = writable.post("/api/watchlist", json={"fund_id": "200"})
+    assert r.status_code == 409
+    assert [o["dataset"] for o in r.json()["detail"]["options"]] == ["gemel", "pensia"]
+    assert len(main_mod.store.saved()) == 1
+    assert writable.post("/api/watchlist", json={"fund_id": "200", "dataset": "pensia"}).json()["dataset"] == "pensia"
+
+
+def test_adding_an_owned_fund_keeps_or_updates_its_join_date(writable, main_mod):
+    r = writable.post("/api/watchlist", json={"fund_id": "100"}).json()
+    assert (r["already"], r["status"], main_mod.store.saved()) == (True, "already", {("gemel", "100"): "202401"})
+    r = writable.post("/api/watchlist", json={"fund_id": "100", "join_date": "202002"}).json()
+    assert (r["already"], r["status"], main_mod.store.saved()) == (True, "updated", {("gemel", "100"): "202002"})
+
+
+def test_match_saves_nothing(writable, main_mod):
+    r = writable.post("/api/watchlist/match", json={"text": "100 02/2020\nקרן 200\nקרן\n999\n300 13/2020"}).json()
+    assert [i["status"] for i in r["items"]] == ["found", "found", "choose", "missing", "found"]
+    first, *_, last = r["items"]
+    assert first["options"][0]["isOwned"] and first["options"][0]["joinDate"] == "202401"
+    assert first["joinDate"] == "202002"
+    assert (last["joinDate"], last["invalidJoinDate"]) == (None, True)
+    assert len(main_mod.store.saved()) == 1
+
+
+def test_match_reports_what_was_left_out(writable, main_mod, monkeypatch):
+    monkeypatch.setattr(main_mod.fund_list, "MAX_ENTRIES", 2)
+    r = writable.post("/api/watchlist/match", json={"text": "100,200,300"}).json()
+    assert (len(r["items"]), r["skipped"]) == (2, 1)
+
+
+def test_bulk_add_can_be_repeated(writable, main_mod):
+    body = {"items": [{"fund_id": 200, "join_date": "202001"}, {"fund_id": "300"}, {"fund_id": "999"}, {"fund_id": "200"}]}
+    statuses = [[x["status"] for x in writable.post("/api/watchlist/bulk", json=body).json()["results"]] for _ in range(2)]
+    assert statuses == [["added", "added", "not_found", "already"], ["already", "already", "not_found", "already"]]
+    assert main_mod.store.saved() == {("gemel", "100"): "202401", ("gemel", "200"): "202001", ("gemel", "300"): None}
+
+
+def test_list_endpoints_require_auth(main_mod):
+    main_mod.app.dependency_overrides.clear()
+    c = TestClient(main_mod.app)
+    assert c.post("/api/watchlist/match", json={"text": "100"}).status_code == 401
+    assert c.post("/api/watchlist/bulk", json={"items": [{"fund_id": "100"}]}).status_code == 401

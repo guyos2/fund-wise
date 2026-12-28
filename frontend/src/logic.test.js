@@ -3,6 +3,7 @@ import {
   fundStatus, computeKpiStats, filterWatchlist,
   TIMEFRAMES, DEFAULT_TIMEFRAMES, parseTimeframes, toggleTimeframe, defaultSortKey,
   ymSlash, lateStart, sortByReturn, averageReturn, topFundId, gapColor, parseMonth, sourceName,
+  listFromHash, initialPick, itemsToSave,
 } from './logic';
 
 const fund = (over = {}) => ({
@@ -172,5 +173,32 @@ describe('sourceName', () => {
   it('קרן פנסיה מגיעה מפנסיה-נט, וכל השאר מגמל-נט', () => {
     expect(sourceName('pensia')).toBe('פנסיה-נט');
     expect(sourceName('gemel')).toBe('גמל-נט');
+  });
+});
+
+describe('הוספת רשימת קופות', () => {
+  const option = (id, over = {}) => ({ id: `gemel-${id}`, dataset: 'gemel', fund_id: id, isOwned: false, joinDate: null, ...over });
+  const item = (options, over = {}) => ({ status: options.length === 1 ? 'found' : 'choose', options, joinDate: null, ...over });
+
+  it('קורא קישור מוכן, ומתעלם מכל hash אחר', () => {
+    expect(listFromHash('#add=154:202001,2184')).toBe('154:202001\n2184');
+    expect(listFromHash(`#add=${encodeURIComponent('הראל השתלמות כללי, 2184')}`)).toBe('הראל השתלמות כללי\n2184');
+    for (const h of ['', '#install', '#add=', '#add=,', '#add=%E0%A4%A', '#access_token=x']) expect(listFromHash(h)).toBe(null);
+  });
+  it('מסמן מראש רק התאמה יחידה שלא דורסת כלום', () => {
+    expect(initialPick(item([option('1')]))).toEqual({ fundId: 'gemel-1', checked: true });
+    expect(initialPick(item([option('1'), option('2')]))).toEqual({ fundId: '', checked: false });
+    expect(initialPick(item([]))).toEqual({ fundId: '', checked: false });
+    expect(initialPick(item([option('1', { isOwned: true })])).checked).toBe(false);
+    expect(initialPick(item([option('1', { isOwned: true })], { joinDate: '202001' })).checked).toBe(true);
+    expect(initialPick(item([option('1', { isOwned: true, joinDate: '201901' })], { joinDate: '202001' })).checked).toBe(false);
+  });
+  it('שומר רק מה שסומן, וכל קופה פעם אחת', () => {
+    const items = [item([option('1')], { joinDate: '202001' }), item([option('1')]), item([option('2')]), item([option('3', { isOwned: true })])];
+    const picks = [
+      { fundId: 'gemel-1', checked: true }, { fundId: 'gemel-1', checked: true },
+      { fundId: 'gemel-2', checked: false }, { fundId: 'gemel-3', checked: true },
+    ];
+    expect(itemsToSave(items, picks)).toEqual([{ dataset: 'gemel', fund_id: '1', join_date: '202001' }]);
   });
 });
