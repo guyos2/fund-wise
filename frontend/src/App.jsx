@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  ArrowUpDown, X, Search, TrendingUp, Info, Plus, CheckCircle2,
+  ArrowUpDown, X, Search, TrendingUp, Info, Plus, Check,
   Calendar, ChevronDown, Layers, Loader2, Trophy, LogOut,
   MoreVertical, Pencil, Trash2, RefreshCw, SlidersHorizontal,
   BarChart3, ScanSearch,
@@ -243,12 +243,11 @@ export default function App() {
     return () => clearTimeout(t);
   }, [isSearchModalOpen, runSearch]);
 
-  const toggleOwnership = async (fund) => {
+  const addFromSearch = async (fund) => {
     if (togglingId) return; // לחיצה כפולה הייתה מוסיפה את הקופה פעמיים
     setTogglingId(fund.id); setSaveFailed(null);
     try {
-      if (fund.isOwned) await api.removeFund(fund.dataset, fund.fund_id);
-      else await api.addFund(fund.dataset, fund.fund_id, fund.name);
+      await api.addFund(fund.dataset, fund.fund_id, fund.name);
       await Promise.all([refreshWatchlist(), runSearch()]);
     } catch { setSaveFailed('search'); } finally { setTogglingId(null); }
   };
@@ -277,7 +276,7 @@ export default function App() {
     try {
       await api.removeFund(removing.dataset, removing.fund_id);
       setRemoving(null);
-      await refreshWatchlist();
+      await Promise.all([refreshWatchlist(), isSearchModalOpen && runSearch()]);
     } catch { setSaveFailed('dialog'); } finally { setRowBusy(false); }
   };
 
@@ -641,17 +640,18 @@ export default function App() {
               ) : searchResults.length === 0 ? (
                 <div className="py-10 text-center text-sm text-slate-600">לא נמצאו קופות. אפשר לקצר את השם, או לחפש בכל הסוגים.</div>
               ) : searchResults.map((fund) => (
-                <div key={fund.id} className="py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/50 px-2 rounded-lg transition">
+                <div key={fund.id} className="py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/50 px-2 transition">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="text-sm font-bold text-slate-900">{fund.name}</span>
                       <span className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full border border-slate-200 flex-shrink-0">{fund.type}</span>
+                      {fund.isOwned && <span className="inline-flex items-center gap-1 text-xs font-bold bg-slate-200 text-slate-900 px-2 py-0.5 rounded-full flex-shrink-0"><Check className="w-3 h-3" aria-hidden="true" />בתיק</span>}
                     </div>
                     <div className="text-xs text-slate-600 mt-0.5">{fund.company} · {fund.category} · שנה: <strong dir="ltr" className="tabular-nums text-slate-900">{pct(fund.returns.y1)}</strong></div>
                   </div>
-                  <Button size="sm" variant={fund.isOwned ? 'secondary' : 'primary'} disabled={togglingId !== null} onClick={() => toggleOwnership(fund)} className="flex-shrink-0">
-                    {fund.isOwned ? <><CheckCircle2 className="w-4 h-4 text-status-top" />בתיק — הסרה</> : <><Plus className="w-4 h-4" />הוספה לתיק</>}
-                  </Button>
+                  {fund.isOwned
+                    ? <Button size="sm" onClick={() => setRemoving(fund)} className="flex-shrink-0"><Trash2 className="w-4 h-4" />הסרה</Button>
+                    : <Button size="sm" variant="primary" disabled={togglingId !== null} onClick={() => addFromSearch(fund)} className="flex-shrink-0"><Plus className="w-4 h-4" />הוספה לתיק</Button>}
                 </div>
               ))}
             </div>
