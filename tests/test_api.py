@@ -484,49 +484,39 @@ def test_closed_funds_are_not_peers_unless_owned(client, main_mod, monkeypatch):
     assert peers() == {"100", "200", "300", "400"}
 
 
-# ------------------------------------------------- הוספה לפי מספר או שם ----
+# ------------------------------------------------- הוספה לפי מספר קופה ----
 @pytest.fixture
 def add(client, main_mod, monkeypatch):
     """מוסיף קופה, ומחזיר (קוד התשובה, התשובה, מה נשמר)."""
     saved = []
     monkeypatch.setattr(main_mod.store, "add_product", lambda *a: saved.append(a[1:3]), raising=False)
-    recs = {"gemel": PERIOD_RECORDS["gemel"] + [{**_rec("201", "הראל", 1.0), "FUND_NAME": "קרן 200 פלוס"}],
-            "pensia": [_rec("900", "מנורה", 1.0)]}
+    recs = {"gemel": PERIOD_RECORDS["gemel"], "pensia": [_rec("900", "מנורה", 1.0)]}
     monkeypatch.setattr(main_mod.datasource, "period_records", lambda ds, p: recs[ds])
 
-    def run(text, **kw):
+    def run(fund_id, **kw):
         saved.clear()
-        r = client.post("/api/watchlist", json={"fund_id": text, **kw})
+        r = client.post("/api/watchlist", json={"fund_id": fund_id, **kw})
         return r.status_code, r.json(), list(saved)
     return run
 
 
-@pytest.mark.parametrize("text, fund", [
+@pytest.mark.parametrize("number, fund", [
     ("200", ("gemel", "200")), ("900", ("pensia", "900")), (" 200 ", ("gemel", "200")),
-    ("קרן 200", ("gemel", "200")),   # שם מדויק קודם ל"קרן 200 פלוס"
-    ("מנורה", ("pensia", "900")),    # שם חלקי שמתאים רק לקופה אחת
 ])
-def test_add_by_number_or_name(add, text, fund):
-    status, body, saved = add(text)
+def test_number_is_enough_without_dataset(add, number, fund):
+    status, body, saved = add(number)
     assert (status, saved) == (200, [fund])
-    assert (body["dataset"], body["fund_id"]) == fund and body["name"]
+    assert (body["dataset"], body["fund_id"], body["name"]) == (*fund, f"קרן {fund[1]}")
 
 
-@pytest.mark.parametrize("text", ["100", "קרן 100"])
-def test_owned_fund_is_not_added_again(add, text):
-    status, body, saved = add(text)
-    assert (status, body["already"], saved) == (200, True, [])
+@pytest.mark.parametrize("name", ["קרן 200", "מנורה", "", "  ", "-200", "20.0"])
+def test_only_a_number_can_be_added(add, name):  # גם לא שם מדויק: את המספר מוצאים בחיפוש
+    status, body, saved = add(name)
+    assert (status, saved) == (422, []) and "/api/search" in str(body)
 
 
-def test_name_that_fits_several_funds_is_not_guessed(add):
-    status, body, saved = add("הראל")
-    assert (status, saved) == (409, [])
-    assert {o["fund_id"] for o in body["detail"]["options"]} == {"200", "201"}
-
-
-@pytest.mark.parametrize("text", ["", "  ", "90", "לא קיימת"])  # 90 הוא רק חלק מ-900
-def test_unknown_name_or_number(add, text):
-    assert add(text)[0::2] == (404, [])
+def test_part_of_a_number_is_not_found(add):
+    assert add("90")[0::2] == (404, [])
 
 
 def test_number_in_both_lists_is_not_guessed(client, main_mod, monkeypatch):
@@ -534,14 +524,13 @@ def test_number_in_both_lists_is_not_guessed(client, main_mod, monkeypatch):
     assert client.post("/api/watchlist", json={"fund_id": "200"}).status_code == 409
 
 
-@pytest.mark.parametrize("text", ["100", "קרן 100"])
 @pytest.mark.parametrize("sent, updated, saved", [
     (None, False, "202401"), ("202401", False, "202401"), ("202002", True, "202002"),
 ])
-def test_new_join_month_of_an_owned_fund_is_saved(add, main_mod, monkeypatch, text, sent, updated, saved):
+def test_new_join_month_of_an_owned_fund_is_saved(add, main_mod, monkeypatch, sent, updated, saved):
     product = main_mod.store._p[0]
     monkeypatch.setattr(main_mod.store, "set_join_date", lambda pid, d: setattr(product, "join_date", d), raising=False)
-    status, body, added = add(text, join_date=sent)
+    status, body, added = add("100", join_date=sent)
     assert (status, body["already"], body["joinDateUpdated"], added) == (200, True, updated, [])
     assert product.join_date == saved
 

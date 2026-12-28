@@ -477,23 +477,18 @@ def delete_account(user: dict = Depends(current_user)):
     return {"ok": True}
 
 
+def _valid_fund_id(value: str) -> str:
+    value = value.strip()
+    if not re.fullmatch(r"[0-9]{1,10}", value):
+        raise ValueError("צריך מספר קופה. אפשר למצוא אותו לפי שם ב-GET /api/search")
+    return value
+
+
 class WatchItem(BaseModel):
-    dataset: Optional[str] = None  # לא חובה: בלעדיו מחפשים בגמל ובפנסיה יחד
-    fund_id: str                   # מספר הקופה או השם שלה
+    dataset: Optional[str] = None  # לא חובה: בלעדיו מחפשים את המספר בגמל ובפנסיה יחד
+    fund_id: Annotated[str, AfterValidator(_valid_fund_id)]
     nickname: Optional[Nickname] = None
     join_date: JoinDate = None  # YYYYMM
-
-
-def _resolve_fund(text: str, dataset: Optional[str]) -> list:
-    """הקופות שמתאימות למספר או לשם, כ-[(dataset, quote)]. יותר מאחת = צריך לבחור."""
-    items = [(ds, q) for ds in config.DATASETS if dataset in (None, ds)
-             for q in _period_quotes(ds, _latest(ds))]
-    if not text or text.isdecimal():  # מספר חייב להיות מדויק: החיפוש מוצא גם חלק ממספר
-        return [(ds, q) for ds, q in items if q.fund_id == text]
-    hits = fund_search.search(items, text, _product_type, main_companies=MAJOR_COMPANIES, limit=len(items))
-    name = fund_search.normalize(text)
-    exact = [h for h in hits if fund_search.normalize(h[1].fund_name) == name]
-    return exact if len(exact) == 1 else hits
 
 
 def _already_owned(product, join_date: Optional[str]) -> dict:
@@ -506,28 +501,20 @@ def _already_owned(product, join_date: Optional[str]) -> dict:
 
 @app.post("/api/watchlist")
 def add_watch(item: WatchItem, user: dict = Depends(current_user)):
-    """מוסיף קופה לתיק לפי מספר או שם. כששם מתאים לכמה קופות לא מנחשים: 409 עם האפשרויות."""
+    """מוסיף קופה לתיק לפי מספר. את המספר מוצאים לפי שם ב-GET /api/search."""
     uid = user["id"]
-    text = item.fund_id.strip()
-    products = store.get_user_products(uid)
-    for p in products:
-        if item.dataset in (None, p.dataset) and p.fund_id == text:
+    for p in store.get_user_products(uid):
+        if item.dataset in (None, p.dataset) and p.fund_id == item.fund_id:
             return _already_owned(p, item.join_date)
-    found = _resolve_fund(text, item.dataset)
+    datasets = [item.dataset] if item.dataset else config.DATASETS
+    found = [(ds, q) for ds in datasets if (q := _find_quote(ds, item.fund_id))]
     if not found:
         raise HTTPException(404, "הקופה לא נמצאה")
-    if len(found) > 1:
-        raise HTTPException(409, {
-            "message": "נמצאו כמה קופות מתאימות. צריך לבחור אחת",
-            "options": [{"dataset": ds, "fund_id": q.fund_id, "name": q.fund_name} for ds, q in found[:10]],
-        })
+    if len(found) > 1:  # היום אין מספר שמופיע בשניהם. אם יהיה, לא מנחשים
+        raise HTTPException(409, "המספר מופיע גם בגמל וגם בפנסיה. צריך לציין dataset")
     dataset, q = found[0]
-    added = {"ok": True, "dataset": dataset, "fund_id": q.fund_id, "name": q.fund_name}
-    for p in products:
-        if (p.dataset, p.fund_id) == (dataset, q.fund_id):
-            return {**added, **_already_owned(p, item.join_date)}
     store.add_product(uid, dataset, q.fund_id, item.nickname or q.fund_name, item.join_date)
-    return added
+    return {"ok": True, "dataset": dataset, "fund_id": q.fund_id, "name": q.fund_name}
 
 
 def _owned_product(uid: str, dataset: str, fund_id: str):
