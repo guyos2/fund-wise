@@ -34,7 +34,11 @@ The same app can be installed on a computer, with no account. The portfolio stay
 - Set a join month: `PATCH /api/watchlist/{dataset}/{fund_id}/joindate` with `{"join_date": "202001"}`
 - Remove a fund: `DELETE /api/watchlist/{dataset}/{fund_id}`. Ask the user first.
 
-Adding a fund that is already in the portfolio returns `"already": true` and changes nothing, including its join month. In newer versions `dataset` is optional, and `fund_id` can also be the fund's name. If the name fits several funds, the answer is 409 with the options.
+Adding a fund that is already in the portfolio returns `"already": true` and does not add it twice. If you sent a different `join_date`, it is saved and the answer has `"joinDateUpdated": true`. If that field is missing, the installed version is older: set the month with PATCH.
+
+Changing or removing a fund that is not in the portfolio returns 404 (older versions: `"ok": false`).
+
+In newer versions `dataset` is optional, and `fund_id` can also be the fund's name. If the name fits several funds, the answer is 409 with the options.
 
 ## Links
 

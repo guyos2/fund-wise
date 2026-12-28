@@ -7,7 +7,7 @@ const j = async (url, opts = {}) => {
   const headers = { ...(opts.headers || {}) };
   if (token) headers.Authorization = `Bearer ${token}`;
   const r = await fetch(url, { ...opts, headers });
-  if (!r.ok) throw new Error(`${r.status} ${url}`);
+  if (!r.ok) throw Object.assign(new Error(`${r.status} ${url}`), { status: r.status });
   return r.json();
 };
 
@@ -28,8 +28,10 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ dataset, fund_id: fundId, nickname }),
     }),
+  // 404: הקופה כבר הוסרה (למשל בכרטיסייה אחרת), וזה מה שהמשתמש ביקש.
   removeFund: (dataset, fundId) =>
-    j(`/api/watchlist/${dataset}/${fundId}`, { method: 'DELETE' }),
+    j(`/api/watchlist/${dataset}/${fundId}`, { method: 'DELETE' })
+      .catch((e) => { if (e.status !== 404) throw e; }),
   renameFund: (dataset, fundId, nickname) =>
     j(`/api/watchlist/${dataset}/${fundId}`, {
       method: 'PATCH',

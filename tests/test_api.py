@@ -532,3 +532,22 @@ def test_unknown_name_or_number(add, text):
 def test_number_in_both_lists_is_not_guessed(client, main_mod, monkeypatch):
     monkeypatch.setattr(main_mod.datasource, "period_records", lambda ds, p: [_rec("200", "הראל", 1.0)])
     assert client.post("/api/watchlist", json={"fund_id": "200"}).status_code == 409
+
+
+@pytest.mark.parametrize("text", ["100", "קרן 100"])
+@pytest.mark.parametrize("sent, updated, saved", [
+    (None, False, "202401"), ("202401", False, "202401"), ("202002", True, "202002"),
+])
+def test_new_join_month_of_an_owned_fund_is_saved(add, main_mod, monkeypatch, text, sent, updated, saved):
+    product = main_mod.store._p[0]
+    monkeypatch.setattr(main_mod.store, "set_join_date", lambda pid, d: setattr(product, "join_date", d), raising=False)
+    status, body, added = add(text, join_date=sent)
+    assert (status, body["already"], body["joinDateUpdated"], added) == (200, True, updated, [])
+    assert product.join_date == saved
+
+
+def test_changing_a_fund_that_is_not_in_the_portfolio(client):
+    url = "/api/watchlist/gemel/200"
+    assert client.delete(url).status_code == 404
+    assert client.patch(url, json={"nickname": "x"}).status_code == 404
+    assert client.patch(url + "/joindate", json={"join_date": "202401"}).status_code == 404

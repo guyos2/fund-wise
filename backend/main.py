@@ -496,6 +496,14 @@ def _resolve_fund(text: str, dataset: Optional[str]) -> list:
     return exact if len(exact) == 1 else hits
 
 
+def _already_owned(product, join_date: Optional[str]) -> dict:
+    """הקופה כבר בתיק ולא מתווספת שוב, אבל חודש הצטרפות חדש שנשלח נשמר."""
+    updated = bool(join_date) and join_date != product.join_date
+    if updated:
+        store.set_join_date(product.id, join_date)
+    return {"ok": True, "already": True, "joinDateUpdated": updated}
+
+
 @app.post("/api/watchlist")
 def add_watch(item: WatchItem, user: dict = Depends(current_user)):
     """מוסיף קופה לתיק לפי מספר או שם. כששם מתאים לכמה קופות לא מנחשים: 409 עם האפשרויות."""
@@ -504,7 +512,7 @@ def add_watch(item: WatchItem, user: dict = Depends(current_user)):
     products = store.get_user_products(uid)
     for p in products:
         if item.dataset in (None, p.dataset) and p.fund_id == text:
-            return {"ok": True, "already": True}
+            return _already_owned(p, item.join_date)
     found = _resolve_fund(text, item.dataset)
     if not found:
         raise HTTPException(404, "הקופה לא נמצאה")
@@ -515,10 +523,18 @@ def add_watch(item: WatchItem, user: dict = Depends(current_user)):
         })
     dataset, q = found[0]
     added = {"ok": True, "dataset": dataset, "fund_id": q.fund_id, "name": q.fund_name}
-    if any((p.dataset, p.fund_id) == (dataset, q.fund_id) for p in products):
-        return {**added, "already": True}
+    for p in products:
+        if (p.dataset, p.fund_id) == (dataset, q.fund_id):
+            return {**added, **_already_owned(p, item.join_date)}
     store.add_product(uid, dataset, q.fund_id, item.nickname or q.fund_name, item.join_date)
     return added
+
+
+def _owned_product(uid: str, dataset: str, fund_id: str):
+    for p in store.get_user_products(uid):
+        if p.dataset == dataset and p.fund_id == fund_id:
+            return p
+    raise HTTPException(404, "הקופה לא נמצאת בתיק")
 
 
 class JoinDateItem(BaseModel):
@@ -527,22 +543,16 @@ class JoinDateItem(BaseModel):
 
 @app.patch("/api/watchlist/{dataset}/{fund_id}/joindate")
 def set_join_date(dataset: str, fund_id: str, item: JoinDateItem, user: dict = Depends(current_user)):
-    uid = user["id"]
-    for p in store.get_user_products(uid):
-        if p.dataset == dataset and p.fund_id == fund_id:
-            store.set_join_date(p.id, item.join_date)
-            return {"ok": True}
-    return {"ok": False}
+    product = _owned_product(user["id"], dataset, fund_id)
+    store.set_join_date(product.id, item.join_date)
+    return {"ok": True}
 
 
 @app.delete("/api/watchlist/{dataset}/{fund_id}")
 def remove_watch(dataset: str, fund_id: str, user: dict = Depends(current_user)):
-    uid = user["id"]
-    for p in store.get_user_products(uid):
-        if p.dataset == dataset and p.fund_id == fund_id:
-            store.remove_product(p.id)
-            return {"ok": True}
-    return {"ok": False}
+    product = _owned_product(user["id"], dataset, fund_id)
+    store.remove_product(product.id)
+    return {"ok": True}
 
 
 class RenameItem(BaseModel):
@@ -551,12 +561,9 @@ class RenameItem(BaseModel):
 
 @app.patch("/api/watchlist/{dataset}/{fund_id}")
 def rename_watch(dataset: str, fund_id: str, item: RenameItem, user: dict = Depends(current_user)):
-    uid = user["id"]
-    for p in store.get_user_products(uid):
-        if p.dataset == dataset and p.fund_id == fund_id:
-            store.rename_product(p.id, item.nickname)
-            return {"ok": True}
-    return {"ok": False}
+    product = _owned_product(user["id"], dataset, fund_id)
+    store.rename_product(product.id, item.nickname)
+    return {"ok": True}
 
 
 @app.get("/api/search")
