@@ -757,7 +757,7 @@ export default function App() {
       {deletingAccount && (
         <ConfirmDialog title="מחיקת חשבון" action="מחיקת החשבון" busy={rowBusy} onConfirm={deleteAccount} onClose={closeRowDialog}
           error={saveFailed === 'dialog' && 'המחיקה נכשלה. אפשר לנסות שוב בעוד רגע.'}>
-          למחוק את החשבון ואת כל הקופות שהוספת? אי אפשר לשחזר.
+          למחוק את החשבון ואת כל הקופות שהוספת? לא ניתן לשחזר אך ניתן להוסיף מחדש בעתיד.
         </ConfirmDialog>
       )}
     </div>
