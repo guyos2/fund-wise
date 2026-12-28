@@ -484,17 +484,49 @@ def test_closed_funds_are_not_peers_unless_owned(client, main_mod, monkeypatch):
     assert peers() == {"100", "200", "300", "400"}
 
 
-# ------------------------------------------------- הוספה לפי מספר קופה בלבד ----
-def test_fund_number_is_enough(client, main_mod, monkeypatch):
-    added = []
-    monkeypatch.setattr(main_mod.store, "add_product", lambda *a: added.append(a), raising=False)
-    recs = {"gemel": PERIOD_RECORDS["gemel"], "pensia": [_rec("900", "מנורה", 1.0)]}
+# ------------------------------------------------- הוספה לפי מספר או שם ----
+@pytest.fixture
+def add(client, main_mod, monkeypatch):
+    """מוסיף קופה, ומחזיר (קוד התשובה, התשובה, מה נשמר)."""
+    saved = []
+    monkeypatch.setattr(main_mod.store, "add_product", lambda *a: saved.append(a[1:3]), raising=False)
+    recs = {"gemel": PERIOD_RECORDS["gemel"] + [{**_rec("201", "הראל", 1.0), "FUND_NAME": "קרן 200 פלוס"}],
+            "pensia": [_rec("900", "מנורה", 1.0)]}
     monkeypatch.setattr(main_mod.datasource, "period_records", lambda ds, p: recs[ds])
-    for fid in ("200", "900"):
-        assert client.post("/api/watchlist", json={"fund_id": fid}).json() == {"ok": True}
-    assert [a[1:3] for a in added] == [("gemel", "200"), ("pensia", "900")]
-    assert client.post("/api/watchlist", json={"fund_id": "100"}).json()["already"]  # כבר בתיק
-    assert client.post("/api/watchlist", json={"fund_id": "999"}).status_code == 404
+
+    def run(text, **kw):
+        saved.clear()
+        r = client.post("/api/watchlist", json={"fund_id": text, **kw})
+        return r.status_code, r.json(), list(saved)
+    return run
+
+
+@pytest.mark.parametrize("text, fund", [
+    ("200", ("gemel", "200")), ("900", ("pensia", "900")), (" 200 ", ("gemel", "200")),
+    ("קרן 200", ("gemel", "200")),   # שם מדויק קודם ל"קרן 200 פלוס"
+    ("מנורה", ("pensia", "900")),    # שם חלקי שמתאים רק לקופה אחת
+])
+def test_add_by_number_or_name(add, text, fund):
+    status, body, saved = add(text)
+    assert (status, saved) == (200, [fund])
+    assert (body["dataset"], body["fund_id"]) == fund and body["name"]
+
+
+@pytest.mark.parametrize("text", ["100", "קרן 100"])
+def test_owned_fund_is_not_added_again(add, text):
+    status, body, saved = add(text)
+    assert (status, body["already"], saved) == (200, True, [])
+
+
+def test_name_that_fits_several_funds_is_not_guessed(add):
+    status, body, saved = add("הראל")
+    assert (status, saved) == (409, [])
+    assert {o["fund_id"] for o in body["detail"]["options"]} == {"200", "201"}
+
+
+@pytest.mark.parametrize("text", ["", "  ", "90", "לא קיימת"])  # 90 הוא רק חלק מ-900
+def test_unknown_name_or_number(add, text):
+    assert add(text)[0::2] == (404, [])
 
 
 def test_number_in_both_lists_is_not_guessed(client, main_mod, monkeypatch):

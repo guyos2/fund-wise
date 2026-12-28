@@ -478,27 +478,47 @@ def delete_account(user: dict = Depends(current_user)):
 
 
 class WatchItem(BaseModel):
-    dataset: Optional[str] = None  # לא חובה: בלעדיו מחפשים את המספר בגמל ובפנסיה יחד
-    fund_id: str
+    dataset: Optional[str] = None  # לא חובה: בלעדיו מחפשים בגמל ובפנסיה יחד
+    fund_id: str                   # מספר הקופה או השם שלה
     nickname: Optional[Nickname] = None
     join_date: JoinDate = None  # YYYYMM
 
 
+def _resolve_fund(text: str, dataset: Optional[str]) -> list:
+    """הקופות שמתאימות למספר או לשם, כ-[(dataset, quote)]. יותר מאחת = צריך לבחור."""
+    items = [(ds, q) for ds in config.DATASETS if dataset in (None, ds)
+             for q in _period_quotes(ds, _latest(ds))]
+    if not text or text.isdecimal():  # מספר חייב להיות מדויק: החיפוש מוצא גם חלק ממספר
+        return [(ds, q) for ds, q in items if q.fund_id == text]
+    hits = fund_search.search(items, text, _product_type, main_companies=MAJOR_COMPANIES, limit=len(items))
+    name = fund_search.normalize(text)
+    exact = [h for h in hits if fund_search.normalize(h[1].fund_name) == name]
+    return exact if len(exact) == 1 else hits
+
+
 @app.post("/api/watchlist")
 def add_watch(item: WatchItem, user: dict = Depends(current_user)):
+    """מוסיף קופה לתיק לפי מספר או שם. כששם מתאים לכמה קופות לא מנחשים: 409 עם האפשרויות."""
     uid = user["id"]
-    for p in store.get_user_products(uid):
-        if item.dataset in (None, p.dataset) and p.fund_id == item.fund_id:
+    text = item.fund_id.strip()
+    products = store.get_user_products(uid)
+    for p in products:
+        if item.dataset in (None, p.dataset) and p.fund_id == text:
             return {"ok": True, "already": True}
-    datasets = [item.dataset] if item.dataset else config.DATASETS
-    found = [(ds, q) for ds in datasets if (q := _find_quote(ds, item.fund_id))]
+    found = _resolve_fund(text, item.dataset)
     if not found:
         raise HTTPException(404, "הקופה לא נמצאה")
-    if len(found) > 1:  # היום אין מספר שמופיע בשניהם. אם יהיה, לא מנחשים
-        raise HTTPException(409, "המספר מופיע גם בגמל וגם בפנסיה. צריך לציין dataset")
+    if len(found) > 1:
+        raise HTTPException(409, {
+            "message": "נמצאו כמה קופות מתאימות. צריך לבחור אחת",
+            "options": [{"dataset": ds, "fund_id": q.fund_id, "name": q.fund_name} for ds, q in found[:10]],
+        })
     dataset, q = found[0]
-    store.add_product(uid, dataset, item.fund_id, item.nickname or q.fund_name, item.join_date)
-    return {"ok": True}
+    added = {"ok": True, "dataset": dataset, "fund_id": q.fund_id, "name": q.fund_name}
+    if any((p.dataset, p.fund_id) == (dataset, q.fund_id) for p in products):
+        return {**added, "already": True}
+    store.add_product(uid, dataset, q.fund_id, item.nickname or q.fund_name, item.join_date)
+    return added
 
 
 class JoinDateItem(BaseModel):
