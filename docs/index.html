@@ -105,6 +105,7 @@
 
     /* sections */
     section { padding: 56px 0; }
+    #faq { padding-top: 0; }
     h2 { font-size: 28px; font-weight: 900; margin: 0 0 24px; }
     .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
     .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 22px; }
@@ -153,10 +154,22 @@
     .btn-amber { background: var(--amber); color: var(--ink); }
     .btn-amber:hover { background: #fcd34d; }
 
+    /* faq */
+    .faq { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 0 24px; }
+    .faq details + details { border-top: 1px solid var(--line); }
+    .faq summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; padding: 12px 0;
+                   font-size: 16px; font-weight: 700; cursor: pointer; list-style: none; }
+    .faq summary::-webkit-details-marker { display: none; }
+    .faq summary svg { flex: none; width: 20px; height: 20px; fill: none; stroke: var(--muted); stroke-width: 2;
+                       stroke-linecap: round; stroke-linejoin: round; }
+    .faq details[open] summary svg { transform: rotate(180deg); }
+    .faq p { margin: 0 0 12px; max-width: 44em; font-size: 16px; color: var(--ink-2); }
+
     footer { padding: 32px 0 48px; font-size: 14px; color: var(--muted); }
     footer p { margin: 4px 0; }
 
     @media (max-width: 860px) {
+      .faq { padding: 0 20px; }
       .hero { grid-template-columns: 1fr; gap: 32px; padding-top: 16px; }
       .grid { grid-template-columns: 1fr 1fr; }
       .stats { grid-template-columns: 1fr; }
@@ -286,6 +299,35 @@
             <p class="adding">הוספת קופות לפי שם או קוד, בלי פרטים מזהים ובלי סכומים.</p>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- התשובות חייבות להתאים ל-frontend/src/Privacy.jsx, ל-config.DATASETS ול-fundStatus ב-logic.js. -->
+    <section id="faq">
+      <h2>שאלות ותשובות</h2>
+      <div class="faq">
+        <details>
+          <summary>אילו פרטים נשמרים עליי?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+          <p>בהתקנה במחשב לא נשמר אצלנו כלום. התיק נשמר רק במחשב שלך.</p>
+          <p>בחשבון אונליין נשמרים כתובת המייל, השם והתמונה מ-Google והקופות שהוספת. אין צורך בתעודת זהות, בסכומים או במספרי חשבון. הפירוט המלא ב<a href="https://gemelwise.vercel.app/privacy">מדיניות הפרטיות</a>.</p>
+        </details>
+        <details>
+          <summary>מהיכן הנתונים?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+          <p>מגמל-נט ומפנסיה-נט של רשות שוק ההון, דרך אתר הנתונים הממשלתי <bdi dir="ltr">data.gov.il</bdi>. הם מתעדכנים פעם בחודש.</p>
+        </details>
+        <details>
+          <summary>האם אפשר לראות את כל הקופות וכל מוצרי החיסכון?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+          <p>יש כאן יותר מ-1,000 קופות: קרנות השתלמות, קופות גמל, גמל להשקעה וקרנות פנסיה. לכל קופה מוצגים התשואות, דמי הניהול הממוצעים ומדד שארפ (תשואה ביחס לסיכון).</p>
+          <p>ביטוחי מנהלים, פוליסות חיסכון וקרנות פנסיה ותיקות לא כלולים.</p>
+        </details>
+        <details>
+          <summary>איך נקבע אם קופה מובילה או בפיגור?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+          <p>לפי הפער מממוצע הקטגוריה ב-12 החודשים האחרונים. מובילה: לפחות אחוז אחד מעל הממוצע. בפיגור: יותר מאחוז אחד מתחתיו. כל השאר בממוצע.</p>
+        </details>
+        <details>
+          <summary>האם אפשר למחוק את החשבון?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+          <p>כן, בתחתית המסך אחרי הכניסה. החשבון והתיק נמחקים מיד.</p>
+        </details>
       </div>
     </section>
   </main>

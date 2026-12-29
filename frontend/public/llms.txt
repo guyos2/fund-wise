@@ -18,7 +18,7 @@ The online version has no agent API or key. You can work in a browser where the 
 1. Open https://gemelwise.vercel.app/app
 2. Click "הוספת קופה" (add fund).
 3. Type a fund name, company or number in the field "חיפוש קופה". Use Hebrew names: English names are not found.
-4. Click "הוספה לתיק" next to the fund the user confirmed. The button then changes to "בתיק — הסרה", and clicking it again removes the fund.
+4. Click "הוספה לתיק" next to the fund the user confirmed. The fund then shows the tag "בתיק" and the button "הסרה". Clicking "הסרה" asks for confirmation before it removes the fund.
 5. Search for the next fund in the same window. Close it when you are done.
 6. To set the join month, use the field "חודש הצטרפות" in the fund's row.
 
