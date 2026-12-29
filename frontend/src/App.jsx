@@ -312,7 +312,6 @@ export default function App() {
                 <h1 className="text-[22px] leading-7 font-extrabold text-slate-900"><Wordmark /></h1>
                 {LOCAL_MODE && <UpdateNotice />}
               </div>
-              <p className="mt-1 text-xs text-slate-600 hidden sm:max-md:block xl:block">השוואת קרנות השתלמות, גמל, גמל להשקעה ופנסיה</p>
             </div>
           </div>
           <div className="hidden md:flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-600 whitespace-nowrap">
