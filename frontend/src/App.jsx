@@ -10,6 +10,7 @@ import { api } from './api';
 import { supabase, loginFromUrl, LOCAL_MODE } from './supabase';
 import Login from './Login';
 import UpdateNotice from './UpdateNotice';
+import AgentKey from './AgentKey';
 import Dialog, { useDialog } from './Dialog';
 import LogoMark from './LogoMark';
 import Wordmark from './Wordmark';
@@ -86,6 +87,7 @@ export default function App() {
   const [renaming, setRenaming] = useState(null); // {fund, value}
   const [removing, setRemoving] = useState(null); // fund
   const [rowBusy, setRowBusy] = useState(false);
+  const [agentKeyOpen, setAgentKeyOpen] = useState(false); // חלון המפתח לאג'נט
   const [deletingAccount, setDeletingAccount] = useState(false); // חלון מחיקת החשבון פתוח
   // שמירה שנכשלה, ומוצגת ליד מה שלא נשמר: 'search', 'dialog' או המזהה של הקופה (חודש הצטרפות).
   const [saveFailed, setSaveFailed] = useState(null);
@@ -493,6 +495,7 @@ export default function App() {
           <span>חשבון: <bdi>{session.user?.email}</bdi></span>
           <a href="/terms" className="tap-area underline hover:text-slate-800">תנאי שימוש</a>
           <a href="/privacy" className="tap-area underline hover:text-slate-800">מדיניות פרטיות</a>
+          <button onClick={() => setAgentKeyOpen(true)} className="tap-area underline hover:text-slate-800 cursor-pointer">חיבור אג'נט</button>
           <button onClick={() => setDeletingAccount(true)} className="tap-area underline hover:text-status-lag cursor-pointer">מחיקת חשבון</button>
         </footer>
       )}
@@ -755,6 +758,8 @@ export default function App() {
           להסיר את <strong className="text-slate-900">{removing.nickname || removing.name}</strong> מהמעקב? ניתן להוסיף אותה שוב בכל עת.
         </ConfirmDialog>
       )}
+
+      {agentKeyOpen && <AgentKey onClose={() => setAgentKeyOpen(false)} />}
 
       {deletingAccount && (
         <ConfirmDialog title="מחיקת חשבון" action="מחיקת החשבון" busy={rowBusy} onConfirm={deleteAccount} onClose={closeRowDialog}

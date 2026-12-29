@@ -11,9 +11,22 @@ GemelWise shows information only. It is not investment or pension advice, and it
 - A name is only for searching. A search can return several funds, or one with a different name than you typed. Show the user the full name and number of the fund you found, and add it only after they confirm. Do not guess.
 - Never enter ID numbers, account numbers or balances. They are not needed.
 
+## Online: with a personal key
+
+The user can give you a key that manages their online portfolio through the API, with no browser. If you can send HTTPS requests, this is the simplest way.
+
+To create a key, the user signs in at https://gemelwise.vercel.app/app, clicks "חיבור אג'נט" at the bottom of the page and then "יצירת מפתח". The key starts with `gw_`, is shown once and works for a year. A new key replaces the old one.
+
+- Base URL: `https://gemelwise.vercel.app`
+- Send the key in every request, in the header `Authorization: Bearer <key>`
+- The key is secret. Send it only to this site. Never put it in a URL, a file you share or a public message.
+- Use the requests listed under "API" below.
+- 401 means that the key is wrong, expired or cancelled. Ask the user for a new one.
+- The key cannot delete the account or manage keys (403). The user does that on the site.
+
 ## Online: in the user's browser
 
-The online version has no agent API or key. You can work in a browser where the user is signed in. If they are not, ask them to sign in with Google themselves.
+Without a key, you can work in a browser where the user is signed in. If they are not, ask them to sign in with Google themselves.
 
 1. Open https://gemelwise.vercel.app/app
 2. Click "הוספת קופה" (add fund).
@@ -28,13 +41,19 @@ If nothing is found, use fewer words, for example the company, the type and the 
 
 The same app can be installed on a computer, with no account. The portfolio stays on that computer. An agent running on the same computer can use the API at http://127.0.0.1:8765 without signing in. To check that the app is running: `GET /api/health`. Full schema: `GET /openapi.json`.
 
+## API
+
+The same requests work online with a key and on a computer without one.
+
 - First find the fund: `GET /api/search?q=<name or number>`. Each result has `dataset`, `fund_id` (the fund number) and `name`. All the words you send must appear in the fund's details, in any order.
 - Then add it by its number: `POST /api/watchlist` with `{"dataset": "gemel", "fund_id": "154", "join_date": "202001"}`. Take `dataset` and `fund_id` from the search result. A name is not accepted here. `join_date` is optional, as YYYYMM.
 - See the portfolio, with returns and category averages: `GET /api/watchlist`
 - Set a join month: `PATCH /api/watchlist/{dataset}/{fund_id}/joindate` with `{"join_date": "202001"}`
+- Compare a fund with similar funds: `GET /api/category/{dataset}/{fund_id}`
+- Rename a fund in the portfolio: `PATCH /api/watchlist/{dataset}/{fund_id}` with `{"nickname": "..."}`
 - Remove a fund: `DELETE /api/watchlist/{dataset}/{fund_id}`. Ask the user first.
 
-Adding a fund that is already in the portfolio returns `"already": true` and does not add it twice. If you sent a different `join_date`, it is saved and the answer has `"joinDateUpdated": true`. If that field is missing, the installed version is older: set the month with PATCH.
+Adding a fund that is already in the portfolio returns `"already": true` and does not add it twice. If you sent a different `join_date`, it is saved and the answer has `"joinDateUpdated": true`. If you sent a different month and that field is missing, the installed version is older: set the month with PATCH.
 
 Changing or removing a fund that is not in the portfolio returns 404 (older versions: `"ok": false`).
 

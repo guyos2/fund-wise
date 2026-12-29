@@ -3,7 +3,7 @@
 ה-backend ניגש עם ה-service_role key (עוקף RLS), ולכן **מסנן תמיד לפי user_id** בעצמו;
 ה-RLS הוא הגנת-עומק נוספת (ולגישה ישירה עתידית מה-frontend). user_id = ה-uid של Supabase Auth.
 """
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 from supabase import create_client
 
@@ -23,7 +23,7 @@ class SupabaseStore(Storage):
         raise NotImplementedError("משתמשים מנוהלים ע\"י Supabase Auth")
 
     def delete_user(self, user_id: str) -> None:
-        """מוחק את המשתמש מ-Supabase Auth. user_products נמחקות איתו
+        """מוחק את המשתמש מ-Supabase Auth. user_products ו-agent_keys נמחקות איתו
         (on delete cascade)."""
         self.client.auth.admin.delete_user(user_id)
 
@@ -54,3 +54,27 @@ class SupabaseStore(Storage):
     def set_join_date(self, product_id: str, join_date: str) -> None:
         self.client.table("user_products").update(
             {"join_date": join_date or None}).eq("id", product_id).execute()
+
+    # --- מפתח אישי לאג'נט (גרסת הענן בלבד). כאן מגיע רק ה-hash, אף פעם לא המפתח עצמו ---
+    def save_agent_key(self, user_id: str, key_hash: str, created_at: str, expires_at: str) -> None:
+        """שומר מפתח חדש. user_id הוא המפתח הראשי, ולכן הוא מחליף את הקודם."""
+        self.client.table("agent_keys").upsert({
+            "user_id": user_id, "key_hash": key_hash, "created_at": created_at,
+            "expires_at": expires_at, "last_used_at": None,
+        }).execute()
+
+    def get_agent_key(self, user_id: str) -> Optional[dict]:
+        return self._agent_key("user_id", user_id)
+
+    def find_agent_key(self, key_hash: str) -> Optional[dict]:
+        return self._agent_key("key_hash", key_hash)
+
+    def _agent_key(self, column: str, value: str) -> Optional[dict]:
+        rows = self.client.table("agent_keys").select("*").eq(column, value).limit(1).execute().data
+        return rows[0] if rows else None
+
+    def touch_agent_key(self, key_hash: str, used_at: str) -> None:
+        self.client.table("agent_keys").update({"last_used_at": used_at}).eq("key_hash", key_hash).execute()
+
+    def delete_agent_key(self, user_id: str) -> None:
+        self.client.table("agent_keys").delete().eq("user_id", user_id).execute()
