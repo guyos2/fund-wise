@@ -121,39 +121,28 @@
     .card h3 { font-size: 18px; font-weight: 800; margin: 0 0 6px; }
     .card p { margin: 0; color: var(--ink-2); font-size: 16px; }
 
-    /* install */
-    .install { background: var(--ink); color: #e2e8f0; border-radius: 24px; padding: 40px; }
-    .install h2 { color: #fff; }
-    .ways { margin: 0 0 16px; font-size: 16px; }
-    .ways > div { display: grid; grid-template-columns: 120px 1fr; gap: 4px 16px; padding: 12px 0; border-bottom: 1px solid #334155; }
-    .ways > div[hidden] { display: none; }
-    .ways dt { font-weight: 700; color: #fff; }
-    .ways dd { margin: 0; color: #cbd5e1; }
-    .legal { display: flex; gap: 24px; margin: 0; font-size: 14px; }
-    .install .legal { margin-bottom: 24px; }
-    .install .legal a { color: #fff; }
-    .how { margin: 0 0 16px; font-size: 16px; color: #cbd5e1; }
-    .code { position: relative; background: #020617; border: 1px solid #1e293b; border-radius: 12px;
-            padding: 18px 88px 18px 20px; direction: ltr; text-align: left; }
-    .code pre { margin: 0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px;
-                line-height: 1.75; color: #e2e8f0; white-space: pre-wrap; word-break: break-all; }
-    .copy { position: absolute; top: 10px; right: 10px; background: #1e293b; color: #e2e8f0; border: 0;
-            border-radius: 8px; min-height: 36px; padding: 0 12px; font: 600 12px "Heebo", sans-serif; cursor: pointer; }
-    .copy:hover { background: #334155; }
-    .after { margin: 20px 0 0; padding: 0 20px 0 0; font-size: 16px; color: #cbd5e1; }
-    .after li { margin: 4px 0; }
-    .after a { color: #fff; }
-    .tabs { display: inline-flex; gap: 4px; padding: 4px; margin: 0 0 24px; background: #1e293b; border-radius: 12px; }
-    .tab { border: 0; background: transparent; color: #cbd5e1; font: 700 14px "Heebo", sans-serif;
-           min-height: 36px; padding: 0 18px; border-radius: 8px; cursor: pointer; }
-    .tab[aria-selected="true"] { background: var(--amber); color: var(--ink); }
-    .install[data-os="mac"] .only-win, .install[data-os="win"] .only-mac { display: none; }
-    /* שתי התצוגות (התקנה / חשבון) יושבות זו על זו, כדי שהגובה לא יקפוץ במעבר בין הטאבים */
-    .stack { display: grid; }
-    .stack > * { grid-area: 1 / 1; min-width: 0; }
-    div.only-cloud { display: grid; place-items: start; }
-    .install:not([data-view]) .only-cloud { display: none; }
-    .install[data-view="local"] .only-cloud, .install[data-view="cloud"] .only-local { visibility: hidden; }
+    /* install: שתי דרכים, מקומי וענן */
+    .ways { display: grid; grid-template-columns: 3fr 2fr; gap: 16px; }
+    .ways:not(:has(.way:not([hidden]) + .way:not([hidden]))) { grid-template-columns: 1fr; }
+    .way { min-width: 0; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 24px; }
+    .way h3 { font-size: 18px; font-weight: 800; margin: 0; }
+    .way p { margin: 0 0 20px; color: var(--ink-2); font-size: 16px; }
+    .way .cmd-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .tabs { display: inline-flex; gap: 16px; }
+    .tab, .copy { border: 0; background: transparent; padding: 0; min-height: 36px; cursor: pointer;
+                  font: 500 14px "Heebo", sans-serif; color: var(--muted); }
+    .tab[aria-selected="true"] { font-weight: 700; color: var(--ink); box-shadow: inset 0 -2px var(--ink); }
+    .copy { font-weight: 700; color: var(--ink); }
+    .tab:hover, .copy:hover { color: var(--ink); }
+    .way pre { margin: 0; padding: 12px 16px; direction: ltr; text-align: left; background: #f8fafc; border: 1px solid var(--line);
+               border-radius: 12px; font: 14px/1.6 ui-monospace, Menlo, Consolas, monospace; color: var(--ink-2);
+               white-space: pre-wrap; overflow-wrap: anywhere; }
+    .ways[data-os="mac"] .only-win, .ways[data-os="win"] .only-mac { display: none; }
+    .way .hint, .ways-note { margin: 8px 0 0; font-size: 14px; color: var(--muted); }
+    .ways-note { margin-top: 16px; }
+    .btn-line { min-height: 44px; background: var(--card); border: 1px solid #64748b; font-weight: 700; }
+    .btn-line:hover { background: #f8fafc; border-color: var(--ink); }
+    .legal { display: flex; gap: 24px; }
     .btn-amber { background: var(--amber); color: var(--ink); }
     .btn-amber:hover { background: #fcd34d; }
 
@@ -166,17 +155,17 @@
       .stats { grid-template-columns: 1fr; }
       h1, .stat .num { font-size: 34px; }
       .cost { padding: 28px 20px; border-radius: 16px; }
-      .install { padding: 28px 20px; border-radius: 16px; }
+      .ways { grid-template-columns: 1fr; }
     }
     /* שטח לחיצה של 44px לפחות, בנייד ובמסכי מגע */
     @media (max-width: 767px), (pointer: coarse) {
       .logo, .gh, .legal a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; }
       .gh { justify-content: center; }
       .tab, .copy { min-height: 44px; }
-      .copy { top: 6px; right: 6px; }
+      .tab, .copy { min-width: 44px; }
     }
     @media (max-width: 520px) {
-      .grid, .ways > div { grid-template-columns: 1fr; }
+      .grid { grid-template-columns: 1fr; }
       .btn { width: 100%; justify-content: center; }
       .hero .note { display: none; }
     }
@@ -262,42 +251,30 @@
     </section>
 
     <section id="install">
-      <div class="install" data-os="mac">
-        <h2>איך להשתמש</h2>
-        <!-- מה נשמר ואיפה. חייב להתאים ל-frontend/src/Privacy.jsx. -->
-        <dl class="ways">
-          <div><dt>במחשב שלך</dt><dd>בלי הרשמה. התיק נשמר רק במחשב.</dd></div>
-          <div data-cloud hidden><dt>חשבון אונליין</dt><dd>התיק זמין מכל מכשיר. נשמרים פרטי הכניסה והקופות שהוספת.</dd></div>
-        </dl>
-        <p class="how">את הקופות מוסיפים ידנית, לפי שם או קוד. בלי תעודת זהות, בלי סכומים ובלי סיסמאות של החברות.</p>
-        <p class="legal"><a href="https://gemelwise.vercel.app/privacy">מדיניות פרטיות</a><a href="https://gemelwise.vercel.app/terms">תנאי שימוש</a></p>
-        <div class="tabs" role="tablist" aria-label="איך להשתמש">
-          <button class="tab" type="button" role="tab" data-tab="mac" aria-selected="true">Mac</button>
-          <button class="tab" type="button" role="tab" data-tab="win" aria-selected="false">Windows</button>
-          <button class="tab" type="button" role="tab" data-tab="cloud" aria-selected="false" hidden>חשבון אונליין</button>
+      <h2>איך להתחיל</h2>
+      <div class="ways" data-os="mac">
+        <div class="way">
+          <h3>מקומי</h3>
+          <p>על המחשב שלך, בלי הרשמה.</p>
+          <div class="cmd-h">
+            <div class="tabs" role="tablist" aria-label="מערכת הפעלה">
+              <button class="tab" type="button" role="tab" data-tab="mac" aria-selected="true">Mac</button>
+              <button class="tab" type="button" role="tab" data-tab="win" aria-selected="false">Windows</button>
+            </div>
+            <button class="copy" type="button">העתקה</button>
+          </div>
+<pre class="only-mac">curl -fsSL https://raw.githubusercontent.com/guyos2/fund-wise/main/docs/install.sh | bash</pre>
+<pre class="only-win">irm https://raw.githubusercontent.com/guyos2/fund-wise/main/docs/install.ps1 | iex</pre>
+          <p class="hint only-mac">להרצה בטרמינל.</p>
+          <p class="hint only-win">להרצה ב-<bdi dir="ltr">PowerShell</bdi>.</p>
         </div>
-        <div class="stack">
-        <div class="only-cloud">
-          <span data-cloud><a class="btn btn-amber">פתיחת חשבון בחינם</a></span>
-        </div>
-        <div class="only-local">
-        <p class="how only-mac">צריך לפתוח את הטרמינל, להעתיק את הפקודה ולהריץ אותה.</p>
-        <p class="how only-win">צריך לפתוח את <bdi dir="ltr">PowerShell</bdi>, להעתיק את הפקודה ולהריץ אותה.</p>
-        <div class="code only-mac">
-          <button class="copy" type="button" data-copy="cmd-mac">העתקה</button>
-<pre id="cmd-mac">curl -fsSL https://raw.githubusercontent.com/guyos2/fund-wise/main/docs/install.sh | bash</pre>
-        </div>
-        <div class="code only-win">
-          <button class="copy" type="button" data-copy="cmd-win">העתקה</button>
-<pre id="cmd-win">irm https://raw.githubusercontent.com/guyos2/fund-wise/main/docs/install.ps1 | iex</pre>
-        </div>
-        <ul class="after">
-          <li>נדרש Python להתקנה. אם הוא לא מותקן במחשב, ההתקנה מורידה עותק פרטי באופן אוטומטי.</li>
-          <li>לפיתוח: הרצה מהקוד מוסברת ב-<a href="https://github.com/guyos2/fund-wise#readme">README</a>.</li>
-        </ul>
-        </div>
+        <div class="way" data-cloud hidden>
+          <h3>ענן</h3>
+          <p>מכל מכשיר, עם חשבון חינמי.</p>
+          <a class="btn btn-line">פתיחת חשבון</a>
         </div>
       </div>
+      <p class="ways-note">הוספת קופות לפי שם או קוד, בלי סיסמאות ובלי סכומים.</p>
     </section>
   </main>
 
@@ -311,38 +288,32 @@
 
   <script>
     // הקישורים לחשבון אונליין. ב-GitHub Pages הם מוסתרים עד שממלאים כאן את כתובת גרסת הענן.
-    const install = document.querySelector('.install');
+    const ways = document.querySelector('.ways');
     const CLOUD_URL = '';
     const appUrl = IS_CLOUD ? '/app' : CLOUD_URL;
     if (appUrl) {
       document.querySelectorAll('[data-cloud]').forEach((el) => {
-        const link = el.matches('a') ? el : el.querySelector('a');
-        if (link) link.href = appUrl;
+        (el.matches('a') ? el : el.querySelector('a')).href = appUrl;
         el.hidden = false;
       });
-      document.querySelector('[data-tab="cloud"]').hidden = false;
-      install.dataset.view = 'local';
     }
 
     const setTab = (tab) => {
-      if (tab !== 'cloud') install.dataset.os = tab; // בטאב החשבון נשמרת המערכת האחרונה, ואיתה הגובה
-      if (appUrl) install.dataset.view = tab === 'cloud' ? 'cloud' : 'local';
+      ways.dataset.os = tab;
       document.querySelectorAll('.tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === tab)));
     };
     document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => setTab(t.dataset.tab)));
     if (/win/i.test(navigator.userAgentData?.platform || navigator.platform || navigator.userAgent)) setTab('win');
 
-    document.querySelectorAll('[data-copy]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const text = document.getElementById(btn.dataset.copy).innerText.trim();
-        try {
-          await navigator.clipboard.writeText(text);
-          btn.textContent = 'הועתק ✓';
-        } catch {
-          btn.textContent = 'צריך לסמן ולהעתיק ידנית';
-        }
-        setTimeout(() => { btn.textContent = 'העתקה'; }, 2000);
-      });
+    const copy = document.querySelector('.copy');
+    copy.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(ways.querySelector(`pre.only-${ways.dataset.os}`).innerText.trim());
+        copy.textContent = 'הועתק';
+      } catch {
+        copy.textContent = 'צריך להעתיק ידנית';
+      }
+      setTimeout(() => { copy.textContent = 'העתקה'; }, 2000);
     });
   </script>
 </body>
