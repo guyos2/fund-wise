@@ -58,7 +58,7 @@ export default function Login({ linkError }) {
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900 font-sans flex flex-col" dir="rtl">
       <header className="w-full max-w-[1040px] mx-auto px-5 py-[18px] flex items-center justify-between">
-        <a href="/" className="tap flex items-center gap-2.5 text-lg font-extrabold">
+        <a href="/" className="tap flex items-center gap-2.5 text-[22px] font-extrabold">
           <span className="w-9 h-9 rounded-xl bg-gradient-to-b from-slate-800 to-slate-900"><LogoMark /></span>
           <span><Wordmark /></span>
         </a>
