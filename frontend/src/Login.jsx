@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, MailCheck } from 'lucide-react';
+import { ArrowLeft, Bot, MailCheck } from 'lucide-react';
 import { supabase, EMAIL_LOGIN } from './supabase';
 import LogoMark from './LogoMark';
 import Wordmark from './Wordmark';
@@ -103,6 +103,13 @@ export default function Login({ linkError }) {
             <Button size="lg" onClick={google} className={`w-full ${EMAIL_LOGIN ? '' : 'mt-7'}`}>
               <GoogleIcon /> כניסה עם Google
             </Button>
+            <div className="mt-6 pt-5 border-t border-slate-200 flex items-start gap-3">
+              <Bot className="w-5 h-5 mt-0.5 flex-shrink-0 text-slate-600" aria-hidden="true" />
+              <p className="text-sm leading-relaxed text-slate-600">
+                <strong className="block text-slate-900">אפשר לחבר אג'נט AI</strong>
+                אחרי הכניסה לוחצים על "חיבור אג'נט", והאג'נט יוכל לראות ולעדכן את התיק במקומך.
+              </p>
+            </div>
           </>)}
           <ErrorNotice className="mt-4">{err}</ErrorNotice>
         </div>
