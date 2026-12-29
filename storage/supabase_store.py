@@ -55,7 +55,7 @@ class SupabaseStore(Storage):
         self.client.table("user_products").update(
             {"join_date": join_date or None}).eq("id", product_id).execute()
 
-    # --- מפתח אישי לאג'נט (גרסת הענן בלבד). כאן מגיע רק ה-hash, אף פעם לא המפתח עצמו ---
+    # --- מפתח אישי לאייג׳נט (גרסת הענן בלבד). כאן מגיע רק ה-hash, אף פעם לא המפתח עצמו ---
     def save_agent_key(self, user_id: str, key_hash: str, created_at: str, expires_at: str) -> None:
         """שומר מפתח חדש. user_id הוא המפתח הראשי, ולכן הוא מחליף את הקודם."""
         self.client.table("agent_keys").upsert({

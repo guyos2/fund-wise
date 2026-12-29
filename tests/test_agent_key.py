@@ -1,4 +1,4 @@
-"""מפתח אישי לאג'נט: מה הוא מאפשר, מה חסום, ומתי הוא מפסיק לעבוד. דרך ה-endpoints
+"""מפתח אישי לאייג׳נט: מה הוא מאפשר, מה חסום, ומתי הוא מפסיק לעבוד. דרך ה-endpoints
 וה-SupabaseStore האמיתי, מול לקוח Supabase מדומה בזיכרון."""
 import time
 from datetime import datetime, timedelta, timezone
