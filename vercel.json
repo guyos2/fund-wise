@@ -7,6 +7,15 @@
     "api/index.py": { "maxDuration": 60 }
   },
   "trailingSlash": false,
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "Content-Security-Policy", "value": "frame-ancestors 'none'" },
+        { "key": "X-Frame-Options", "value": "DENY" }
+      ]
+    }
+  ],
   "redirects": [
     { "source": "/:path(login|signin|signup|register)", "destination": "/app", "permanent": false }
   ],
