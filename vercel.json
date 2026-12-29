@@ -6,6 +6,10 @@
   "functions": {
     "api/index.py": { "maxDuration": 60 }
   },
+  "trailingSlash": false,
+  "redirects": [
+    { "source": "/:path(login|signin|signup|register)", "destination": "/app", "permanent": false }
+  ],
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/index" },
     { "source": "/app", "destination": "/app.html" },

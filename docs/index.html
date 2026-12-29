@@ -124,6 +124,14 @@
     /* install */
     .install { background: var(--ink); color: #e2e8f0; border-radius: 24px; padding: 40px; }
     .install h2 { color: #fff; }
+    .ways { margin: 0 0 16px; font-size: 16px; }
+    .ways > div { display: grid; grid-template-columns: 120px 1fr; gap: 4px 16px; padding: 12px 0; border-bottom: 1px solid #334155; }
+    .ways > div[hidden] { display: none; }
+    .ways dt { font-weight: 700; color: #fff; }
+    .ways dd { margin: 0; color: #cbd5e1; }
+    .legal { display: flex; gap: 24px; margin: 0; font-size: 14px; }
+    .install .legal { margin-bottom: 24px; }
+    .install .legal a { color: #fff; }
     .how { margin: 0 0 16px; font-size: 16px; color: #cbd5e1; }
     .code { position: relative; background: #020617; border: 1px solid #1e293b; border-radius: 12px;
             padding: 18px 88px 18px 20px; direction: ltr; text-align: left; }
@@ -143,7 +151,7 @@
     /* שתי התצוגות (התקנה / חשבון) יושבות זו על זו, כדי שהגובה לא יקפוץ במעבר בין הטאבים */
     .stack { display: grid; }
     .stack > * { grid-area: 1 / 1; min-width: 0; }
-    div.only-cloud { display: grid; place-items: center; }
+    div.only-cloud { display: grid; place-items: start; }
     .install:not([data-view]) .only-cloud { display: none; }
     .install[data-view="local"] .only-cloud, .install[data-view="cloud"] .only-local { visibility: hidden; }
     .btn-amber { background: var(--amber); color: var(--ink); }
@@ -162,13 +170,13 @@
     }
     /* שטח לחיצה של 44px לפחות, בנייד ובמסכי מגע */
     @media (max-width: 767px), (pointer: coarse) {
-      .logo, .gh { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; }
+      .logo, .gh, .legal a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; }
       .gh { justify-content: center; }
       .tab, .copy { min-height: 44px; }
       .copy { top: 6px; right: 6px; }
     }
     @media (max-width: 520px) {
-      .grid { grid-template-columns: 1fr; }
+      .grid, .ways > div { grid-template-columns: 1fr; }
       .btn { width: 100%; justify-content: center; }
       .hero .note { display: none; }
     }
@@ -255,10 +263,14 @@
 
     <section id="install">
       <div class="install" data-os="mac">
-        <div class="stack">
-        <h2 class="only-local">התקנה בפקודה אחת</h2>
-        <h2 class="only-cloud">חשבון אונליין</h2>
-        </div>
+        <h2>איך להשתמש</h2>
+        <!-- מה נשמר ואיפה. חייב להתאים ל-frontend/src/Privacy.jsx. -->
+        <dl class="ways">
+          <div><dt>במחשב שלך</dt><dd>בלי הרשמה. התיק נשמר רק במחשב.</dd></div>
+          <div data-cloud hidden><dt>חשבון אונליין</dt><dd>התיק זמין מכל מכשיר. נשמרים פרטי הכניסה והקופות שהוספת.</dd></div>
+        </dl>
+        <p class="how">את הקופות מוסיפים ידנית, לפי שם או קוד. בלי תעודת זהות, בלי סכומים ובלי סיסמאות של החברות.</p>
+        <p class="legal"><a href="https://gemelwise.vercel.app/privacy">מדיניות פרטיות</a><a href="https://gemelwise.vercel.app/terms">תנאי שימוש</a></p>
         <div class="tabs" role="tablist" aria-label="איך להשתמש">
           <button class="tab" type="button" role="tab" data-tab="mac" aria-selected="true">Mac</button>
           <button class="tab" type="button" role="tab" data-tab="win" aria-selected="false">Windows</button>
@@ -292,6 +304,7 @@
   <footer>
     <div class="wrap">
       <p>גמלע Wise הוא כלי מידע והשוואה המבוסס על נתונים ציבוריים של רשות שוק ההון, ביטוח וחיסכון. הוא <b>אינו ייעוץ השקעות</b>. לפני החלטה על ניוד כדאי להתייעץ עם בעל רישיון.</p>
+      <p class="legal"><a href="https://gemelwise.vercel.app/privacy">מדיניות פרטיות</a><a href="https://gemelwise.vercel.app/terms">תנאי שימוש</a></p>
       <p>קוד פתוח · <a href="https://github.com/guyos2/fund-wise">github.com/guyos2/fund-wise</a> · <a href="https://gemelwise.vercel.app/llms.txt">הוראות לאג'נטים (AI)</a></p>
     </div>
   </footer>
@@ -303,7 +316,8 @@
     const appUrl = IS_CLOUD ? '/app' : CLOUD_URL;
     if (appUrl) {
       document.querySelectorAll('[data-cloud]').forEach((el) => {
-        (el.matches('a') ? el : el.querySelector('a')).href = appUrl;
+        const link = el.matches('a') ? el : el.querySelector('a');
+        if (link) link.href = appUrl;
         el.hidden = false;
       });
       document.querySelector('[data-tab="cloud"]').hidden = false;
