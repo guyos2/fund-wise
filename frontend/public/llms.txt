@@ -4,6 +4,20 @@
 
 GemelWise shows information only. It is not investment or pension advice, and it does not move money or switch funds.
 
+## When to use it
+
+Use GemelWise when the user wants to:
+
+- See all their study, provident and pension funds in one place.
+- Check how a fund did against similar funds in the same track, over 12 months, 3 years, 5 years or since they joined.
+- Find a fund's number, or compare the main companies in one track.
+
+Do not use it for:
+
+- Balances, or the fees the user really pays. It has only the average fee of each fund.
+- Moving money, joining a fund or personal advice. A licensed adviser does that.
+- Insurance policies (ביטוח מנהלים, פוליסת חיסכון) or funds outside Israel. They are not in the data.
+
 ## Before you add funds
 
 - You need the name or the number (מספר קופה) of each fund. No need to know if it is a provident or a pension fund.

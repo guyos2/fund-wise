@@ -5,6 +5,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 # בתצוגה מקדימה הכניסה עם מייל מוצגת תמיד, כדי שאפשר יהיה לבדוק אותה לפני שמדליקים באתר.
 if [ "${VERCEL_ENV:-}" = preview ]; then export VITE_EMAIL_LOGIN=true; fi
-(cd frontend && npm ci && npm run build)
+(cd frontend && npm ci && npm run build && node prerender.mjs)
 mv frontend/dist/index.html frontend/dist/app.html
-cp docs/index.html frontend/dist/index.html
+# הקישורים לחשבון אונליין מוסתרים ב-docs/index.html בשביל GitHub Pages. כאן הם גלויים מיד, גם בלי JavaScript.
+sed -e 's/ data-cloud hidden>/ data-cloud>/' -e '/class="tabs"/s/ hidden>/>/' docs/index.html > frontend/dist/index.html
+if grep -q 'data-cloud hidden' frontend/dist/index.html; then echo "build_cloud: נשאר קישור מוסתר" >&2; exit 1; fi
