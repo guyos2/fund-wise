@@ -15,7 +15,7 @@ GemelWise shows information only. It is not investment or pension advice, and it
 
 The user can give you a key that manages their online portfolio through the API, with no browser. If you can send HTTPS requests, this is the simplest way.
 
-To create a key, the user signs in at https://gemelwise.vercel.app/app, clicks "חיבור אג'נט" at the bottom of the page and then "יצירת מפתח". The key starts with `gw_`, is shown once and works for a year. A new key replaces the old one.
+To create a key, the user signs in at https://gemelwise.vercel.app/app, clicks "חיבור אג'נט" at the top of the page and then "יצירת מפתח". The key starts with `gw_`, is shown once and works for a year. A new key replaces the old one.
 
 - Base URL: `https://gemelwise.vercel.app`
 - Send the key in every request, in the header `Authorization: Bearer <key>`
@@ -48,6 +48,7 @@ The same requests work online with a key and on a computer without one.
 - First find the fund: `GET /api/search?q=<name or number>`. Each result has `dataset`, `fund_id` (the fund number) and `name`. All the words you send must appear in the fund's details, in any order.
 - Then add it by its number: `POST /api/watchlist` with `{"dataset": "gemel", "fund_id": "154", "join_date": "202001"}`. Take `dataset` and `fund_id` from the search result. A name is not accepted here. `join_date` is optional, as YYYYMM.
 - See the portfolio, with returns and category averages: `GET /api/watchlist`
+- See which month the data covers: `GET /api/meta`. `period` is the latest month (YYYYMM), for each `dataset`. Tell the user this month when you show returns. No key is needed.
 - Set a join month: `PATCH /api/watchlist/{dataset}/{fund_id}/joindate` with `{"join_date": "202001"}`
 - Compare a fund with similar funds: `GET /api/category/{dataset}/{fund_id}`
 - Rename a fund in the portfolio: `PATCH /api/watchlist/{dataset}/{fund_id}` with `{"nickname": "..."}`

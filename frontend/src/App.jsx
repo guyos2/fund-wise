@@ -4,7 +4,7 @@ import {
   ArrowUpDown, X, Search, TrendingUp, Info, Plus, Check,
   Calendar, ChevronDown, Layers, Loader2, Trophy, LogOut,
   MoreVertical, Pencil, Trash2, RefreshCw, SlidersHorizontal,
-  BarChart3, ScanSearch,
+  BarChart3, ScanSearch, Bot,
 } from 'lucide-react';
 import { api } from './api';
 import { supabase, loginFromUrl, LOCAL_MODE } from './supabase';
@@ -304,7 +304,7 @@ export default function App() {
 
       {/* HEADER */}
       <header className="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-b from-slate-800 to-slate-900"><LogoMark /></div>
             <div>
@@ -312,7 +312,7 @@ export default function App() {
                 <h1 className="text-lg font-extrabold text-slate-900"><Wordmark /></h1>
                 {LOCAL_MODE && <UpdateNotice />}
               </div>
-              <p className="text-xs text-slate-600 hidden sm:block">השוואת קרנות השתלמות, גמל, גמל להשקעה ופנסיה</p>
+              <p className="text-xs text-slate-600 hidden sm:max-md:block xl:block">השוואת קרנות השתלמות, גמל, גמל להשקעה ופנסיה</p>
             </div>
           </div>
           <div className="hidden md:flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-600 whitespace-nowrap">
@@ -331,11 +331,14 @@ export default function App() {
               </button>
             </>)}
           </div>
-          <div className="flex items-center gap-2 flex-shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
             <Button variant="primary" onClick={() => setIsSearchModalOpen(true)} aria-label="הוספת קופה" className="max-sm:w-11 max-sm:px-0">
               <Plus className="w-4 h-4" /><span className="hidden sm:inline">הוספת קופה</span>
             </Button>
             {!LOCAL_MODE && (<>
+            <Button onClick={() => setAgentKeyOpen(true)} title="חיבור אג'נט AI לתיק שלך" aria-label="חיבור אג'נט" className="max-sm:w-11 max-sm:px-0">
+              <Bot className="w-4 h-4" /><span className="hidden sm:inline">חיבור אג'נט</span>
+            </Button>
             <button onClick={() => supabase.auth.signOut()} title={`יציאה (${session.user?.email || ''})`} aria-label="יציאה"
               className="inline-flex items-center justify-center w-11 h-11 border border-line-strong text-slate-600 hover:text-status-lag rounded-lg transition cursor-pointer">
               <LogOut className="w-4 h-4" />
@@ -495,7 +498,6 @@ export default function App() {
           <span>חשבון: <bdi>{session.user?.email}</bdi></span>
           <a href="/terms" className="tap-area underline hover:text-slate-800">תנאי שימוש</a>
           <a href="/privacy" className="tap-area underline hover:text-slate-800">מדיניות פרטיות</a>
-          <button onClick={() => setAgentKeyOpen(true)} className="tap-area underline hover:text-slate-800 cursor-pointer">חיבור אג'נט</button>
           <button onClick={() => setDeletingAccount(true)} className="tap-area underline hover:text-status-lag cursor-pointer">מחיקת חשבון</button>
         </footer>
       )}
