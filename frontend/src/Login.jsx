@@ -107,7 +107,7 @@ export default function Login({ linkError }) {
               <Bot className="w-5 h-5 mt-0.5 flex-shrink-0 text-slate-600" aria-hidden="true" />
               <p className="text-sm leading-relaxed text-slate-600">
                 <strong className="block text-slate-900">גם האייג׳נט שלך יכול להתחבר</strong>
-                אחרי הכניסה לוחצים על "חיבור אייג׳נט", מקבלים טוקן ונותנים לאייג׳נט לבצע פעולות בשמך
+                אחרי הכניסה לוחצים על "חיבור אייג׳נט", מקבלים מפתח ונותנים לאייג׳נט לבצע פעולות בשמך
               </p>
             </div>
           </>)}
