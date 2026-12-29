@@ -5,6 +5,37 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>גמלע Wise · לדעת איפה הכסף שלך עומד</title>
   <meta name="description" content="השוואה חודשית של קרן ההשתלמות, הגמל והפנסיה שלך מול הקופות של 12 החברות המרכזיות באותו מסלול. התקנה במחשב, פרטית, בחינם ובלי חשבון." />
+  <link rel="canonical" href="https://gemlawise.vercel.app/" />
+  <!-- התצוגה של הקישור בשיתוף (WhatsApp, LinkedIn). התמונה: frontend/public/og.png -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="גמלע Wise" />
+  <meta property="og:locale" content="he_IL" />
+  <meta property="og:url" content="https://gemlawise.vercel.app/" />
+  <meta property="og:title" content="גמלע Wise · לדעת איפה הכסף שלך עומד" />
+  <meta property="og:description" content="קרן השתלמות, גמל ופנסיה במסך אחד, מול הקופות של 12 החברות המרכזיות באותו מסלול. בחינם." />
+  <meta property="og:image" content="https://gemlawise.vercel.app/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="גמלע Wise: לדעת איפה הכסף שלך עומד" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <!-- תיאור מובנה, למנועי חיפוש ולאייג׳נטים -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "גמלע Wise",
+    "alternateName": "GemelWise",
+    "url": "https://gemlawise.vercel.app/",
+    "image": "https://gemlawise.vercel.app/og.png",
+    "description": "כלי חינמי שמציג את כל החסכונות לטווח ארוך במסך אחד: קרן השתלמות, קופת גמל, גמל להשקעה וקרן פנסיה, ומשווה כל קופה לקופות דומות לפי נתוני רשות שוק ההון. מידע בלבד, לא ייעוץ.",
+    "applicationCategory": "FinanceApplication",
+    "operatingSystem": "Web, macOS, Windows",
+    "inLanguage": "he",
+    "isAccessibleForFree": true,
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "ILS" },
+    "sameAs": "https://github.com/guyos2/fund-wise"
+  }
+  </script>
   <!-- אימות הבעלות ב-Google Search Console, שני קודים. צריכים להישאר כאן, אחרת האימות מתבטל. -->
   <meta name="google-site-verification" content="2l9kiyEG9UY5pPN33B6aOpsniWqV-_nGFJHobcZDmSM" />
   <meta name="google-site-verification" content="Pv_6CE8xNJXlpJg8w-v6qqvTlWjfNNyGEdxlaXJ067w" />
@@ -198,7 +229,7 @@
     <div class="wrap">
       <a class="logo" href="#"><i><svg viewBox="0 0 120 120" aria-hidden="true"><rect x="23" y="61" width="14" height="32" rx="4" fill="#475569"/><rect x="43" y="37" width="14" height="56" rx="4" fill="#475569"/><rect x="63" y="27" width="14" height="66" rx="4" fill="#fbbf24"/><rect x="83" y="49" width="14" height="44" rx="4" fill="#475569"/></svg></i><span><span class="nq nq-segol">ג</span>מ<span class="nq nq-kamatz">ל</span>ע Wise</span></a>
       <nav>
-        <a class="gh" data-cloud hidden>כניסה</a>
+        <a class="gh" href="/app" data-cloud hidden>כניסה</a>
       </nav>
     </div>
   </header>
@@ -210,7 +241,7 @@
         <p class="lead">גמלע Wise מרכז את כל החסכונות שלך, מכל החברות, במסך אחד, ומשווה כל אחד מהם מול הקופות של 12 החברות המרכזיות באותו מסלול.</p>
         <div class="ctas">
           <a class="btn btn-primary" href="#install"><svg class="bi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3"/><path d="m7 10 5 5 5-5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg>התקנה בחינם</a>
-          <a class="btn btn-amber" data-cloud hidden>פתיחת חשבון בחינם</a>
+          <a class="btn btn-amber" href="/app" data-cloud hidden>פתיחת חשבון בחינם</a>
         </div>
         <p class="note">ההתקנה פרטית, על המחשב שלך ובלי חשבון · <a href="https://github.com/guyos2/fund-wise">קוד פתוח</a></p>
       </div>
@@ -297,7 +328,7 @@
           </div>
           <div class="only-cloud" data-cloud hidden>
             <p class="how">מכל מכשיר, עם חשבון חינמי.</p>
-            <a class="btn btn-amber">פתיחת חשבון</a>
+            <a class="btn btn-amber" href="/app">פתיחת חשבון</a>
             <p class="adding">הוספת קופות לפי שם או קוד, בלי פרטים מזהים ובלי סכומים.</p>
           </div>
         </div>
@@ -326,6 +357,11 @@
           <p>לפי הפער מממוצע הקטגוריה ב-12 החודשים האחרונים. מובילה: לפחות אחוז אחד מעל הממוצע. בפיגור: יותר מאחוז אחד מתחתיו. כל השאר בממוצע.</p>
         </details>
         <details>
+          <summary>האם האייג׳נט שלי יכול להתחבר?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+          <p>כן, בחשבון אונליין. אחרי הכניסה לוחצים על "חיבור אייג׳נט", מקבלים מפתח ונותנים אותו לאייג׳נט. הוא יכול לראות את התיק ולעדכן אותו, אבל לא למחוק את החשבון, ואפשר לבטל את המפתח בכל רגע.</p>
+          <p>זה מתאים לאייג׳נט שיכול לשלוח בקשות לאתרים, כמו Claude Code. הפירוט המלא ב<a href="https://gemlawise.vercel.app/llms.txt">הוראות לאייג׳נטים</a>.</p>
+        </details>
+        <details>
           <summary>האם אפשר למחוק את החשבון?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
           <p>כן, בתחתית המסך אחרי הכניסה. החשבון והתיק נמחקים מיד.</p>
         </details>
@@ -343,6 +379,7 @@
 
   <script>
     // הקישורים לחשבון אונליין. ב-GitHub Pages הם מוסתרים עד שממלאים כאן את כתובת גרסת הענן.
+    // בענן הם גלויים כבר ב-HTML (tools/build_cloud.sh), גם בלי JavaScript.
     const install = document.querySelector('.install');
     const CLOUD_URL = '';
     const appUrl = IS_CLOUD ? '/app' : CLOUD_URL;
