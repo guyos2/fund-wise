@@ -3,19 +3,22 @@ returns, storage, harbituach_import) ומגיש JSON בדיוק במבנה שא�
 
 הרצה:  .venv/bin/python -m uvicorn backend.main:app --reload --port 8000
 """
+import hashlib
 import os
 import re
+import secrets
 import sys
 import time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from typing import Annotated, Optional
 from urllib.parse import urlsplit
 
 import requests
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Response
 from fastapi.responses import JSONResponse
 from pydantic import AfterValidator, BaseModel, StringConstraints
 
@@ -87,12 +90,15 @@ def _local_user() -> dict:
 
 def current_user(authorization: Optional[str] = Header(None)) -> dict:
     """מאמת את ה-Bearer token מול Supabase ומחזיר את המשתמש (id, email). 401 אם לא תקין.
+    במקום טוקן אפשר לשלוח מפתח אישי של אג'נט (gw_...).
     במצב AUTH_MODE=local — מחזיר את המשתמש המקומי בלי לבדוק טוקן."""
     if config.AUTH_MODE == "local":
         return _local_user()
     if not authorization or not authorization.lower().startswith("bearer "):
         raise HTTPException(401, "חסר טוקן התחברות")
-    token = authorization.split(" ", 1)[1]
+    token = authorization.split(" ", 1)[1].strip()
+    if token.startswith(AGENT_KEY_PREFIX):
+        return _user_from_agent_key(token)
     now = time.time()
     hit = _user_cache.get(token)
     if hit and hit[1] > now:
@@ -110,6 +116,43 @@ def current_user(authorization: Optional[str] = Header(None)) -> dict:
     user = r.json()
     _user_cache[token] = (user, now + 60)
     return user
+
+
+# ---------- מפתח אישי לאג'נט (גרסת הענן) ----------
+# מאפשר לאג'נט לנהל את התיק בלי כניסה בדפדפן. אחד לכל משתמש, ומפתח חדש מחליף את הקודם.
+AGENT_KEY_PREFIX = "gw_"
+AGENT_KEY_DAYS = 365
+AGENT_KEY_TOUCH_EVERY = timedelta(minutes=5)  # לא כותבים "שימוש אחרון" בכל בקשה
+
+
+def _key_hash(key: str) -> str:
+    # המפתח אקראי וארוך (256 ביט), ולכן hash מהיר בלי salt מספיק: אין מה לנחש.
+    return hashlib.sha256(key.encode()).hexdigest()
+
+
+def _user_from_agent_key(key: str) -> dict:
+    """בלי מטמון, כדי שביטול של מפתח ייכנס לתוקף מיד בכל השרתים."""
+    row = store.find_agent_key(_key_hash(key))
+    now = datetime.now(timezone.utc)
+    if row is None or datetime.fromisoformat(row["expires_at"]) <= now:
+        raise HTTPException(401, "המפתח לא תקין, בוטל או שפג תוקפו. אפשר ליצור מפתח חדש באתר, תחת חיבור אג'נט")
+    used = row["last_used_at"]
+    if used is None or now - datetime.fromisoformat(used) > AGENT_KEY_TOUCH_EVERY:
+        try:
+            store.touch_agent_key(row["key_hash"], now.isoformat())
+        except Exception:  # מידע לתצוגה בלבד, לא סיבה להכשיל את הבקשה
+            pass
+    return {"id": row["user_id"], "email": None, "agent": True}
+
+
+def account_owner(user: dict = Depends(current_user)) -> dict:
+    """פעולות על החשבון עצמו: רק מי שנכנס לחשבון, ולא אג'נט עם מפתח."""
+    if user.get("agent"):
+        raise HTTPException(403, "הפעולה הזו זמינה רק אחרי כניסה לחשבון, ולא עם מפתח של אג'נט")
+    if config.AUTH_MODE == "local":
+        raise HTTPException(404, "אין חשבון בהרצה מקומית")
+    return user
+
 
 _HEB_MONTHS = {1: "ינואר", 2: "פברואר", 3: "מרץ", 4: "אפריל", 5: "מאי", 6: "יוני",
                7: "יולי", 8: "אוגוסט", 9: "ספטמבר", 10: "אוקטובר", 11: "נובמבר", 12: "דצמבר"}
@@ -467,13 +510,40 @@ def watchlist(user: dict = Depends(current_user)):
 
 
 @app.delete("/api/account")
-def delete_account(user: dict = Depends(current_user)):
-    """מחיקה מלאה: חשבון ההתחברות והתיק (cascade ב-DB)."""
-    if config.AUTH_MODE == "local":
-        raise HTTPException(404, "אין חשבון בהרצה מקומית")
+def delete_account(user: dict = Depends(account_owner)):
+    """מחיקה מלאה: חשבון ההתחברות, התיק והמפתח של האג'נט (cascade ב-DB)."""
     store.delete_user(user["id"])
     for token in [t for t, (u, _) in list(_user_cache.items()) if u["id"] == user["id"]]:
         _user_cache.pop(token, None)
+    return {"ok": True}
+
+
+def _key_info(row: dict) -> dict:
+    return {"createdAt": row["created_at"], "expiresAt": row["expires_at"], "lastUsedAt": row["last_used_at"],
+            "expired": datetime.fromisoformat(row["expires_at"]) <= datetime.now(timezone.utc)}
+
+
+@app.get("/api/agent-key")
+def agent_key(user: dict = Depends(account_owner)):
+    """פרטי המפתח של המשתמש, או null אם אין. המפתח עצמו לא נשמר ולכן לא מוחזר."""
+    row = store.get_agent_key(user["id"])
+    return _key_info(row) if row else None
+
+
+@app.post("/api/agent-key")
+def create_agent_key(response: Response, user: dict = Depends(account_owner)):
+    """יוצר מפתח ומחזיר אותו פעם אחת. אם כבר היה מפתח, הוא מפסיק לעבוד."""
+    key = AGENT_KEY_PREFIX + secrets.token_urlsafe(32)
+    now = datetime.now(timezone.utc)
+    created, expires = now.isoformat(), (now + timedelta(days=AGENT_KEY_DAYS)).isoformat()
+    store.save_agent_key(user["id"], _key_hash(key), created, expires)
+    response.headers["Cache-Control"] = "no-store"
+    return {"key": key, **_key_info({"created_at": created, "expires_at": expires, "last_used_at": None})}
+
+
+@app.delete("/api/agent-key")
+def revoke_agent_key(user: dict = Depends(account_owner)):
+    store.delete_agent_key(user["id"])
     return {"ok": True}
 
 

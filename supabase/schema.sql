@@ -50,3 +50,17 @@ create policy "delete own" on public.user_products
 -- authenticated מקבל גישה לשורות שלו דרך ה-RLS.
 grant all on public.user_products to service_role;
 grant select, insert, update, delete on public.user_products to authenticated;
+
+-- מפתח אישי לאג'נט: אחד לכל משתמש. נשמר רק ה-hash (SHA-256), ולכן אי אפשר לשחזר ממנו את המפתח.
+create table if not exists public.agent_keys (
+  user_id      uuid primary key references auth.users(id) on delete cascade,
+  key_hash     text not null unique check (key_hash ~ '^[0-9a-f]{64}$'),
+  created_at   timestamptz not null,
+  expires_at   timestamptz not null,
+  last_used_at timestamptz
+);
+
+-- רק השרת ניגש לטבלה: אין policy ואין הרשאות, ולכן משתמש מחובר לא רואה אותה ולא כותב אליה.
+alter table public.agent_keys enable row level security;
+revoke all on public.agent_keys from anon, authenticated;
+grant all on public.agent_keys to service_role;
