@@ -143,6 +143,7 @@
     .copy:hover { background: #334155; }
     .hint { margin: 8px 0 0; font-size: 14px; color: #cbd5e1; }
     .adding { margin: 24px 0 0; font-size: 14px; color: #cbd5e1; }
+    .only-cloud .adding { margin-top: 12px; }
     .install[data-os="mac"] .only-win, .install[data-os="win"] .only-mac { display: none; }
     /* מקומי ואונליין יושבים זה על זה, כדי שהגובה לא יקפוץ במעבר ביניהם */
     .stack { display: grid; }
@@ -277,13 +278,14 @@
             </div>
             <p class="hint only-mac">להרצה בטרמינל.</p>
             <p class="hint only-win">להרצה ב-<bdi dir="ltr">PowerShell</bdi>.</p>
+            <p class="adding">הוספת קופות לפי שם או קוד, בלי פרטים מזהים ובלי סכומים.</p>
           </div>
           <div class="only-cloud" data-cloud hidden>
             <p class="how">מכל מכשיר, עם חשבון חינמי.</p>
             <a class="btn btn-amber">פתיחת חשבון</a>
+            <p class="adding">הוספת קופות לפי שם או קוד, בלי פרטים מזהים ובלי סכומים.</p>
           </div>
         </div>
-        <p class="adding">הוספת קופות לפי שם או קוד, בלי פרטים מזהים ובלי סכומים.</p>
       </div>
     </section>
   </main>
