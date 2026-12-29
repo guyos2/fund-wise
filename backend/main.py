@@ -90,7 +90,7 @@ def _local_user() -> dict:
 
 def current_user(authorization: Optional[str] = Header(None)) -> dict:
     """מאמת את ה-Bearer token מול Supabase ומחזיר את המשתמש (id, email). 401 אם לא תקין.
-    במקום טוקן אפשר לשלוח מפתח אישי של אג'נט (gw_...).
+    במקום טוקן אפשר לשלוח מפתח אישי של אייג׳נט (gw_...).
     במצב AUTH_MODE=local — מחזיר את המשתמש המקומי בלי לבדוק טוקן."""
     if config.AUTH_MODE == "local":
         return _local_user()
@@ -118,8 +118,8 @@ def current_user(authorization: Optional[str] = Header(None)) -> dict:
     return user
 
 
-# ---------- מפתח אישי לאג'נט (גרסת הענן) ----------
-# מאפשר לאג'נט לנהל את התיק בלי כניסה בדפדפן. אחד לכל משתמש, ומפתח חדש מחליף את הקודם.
+# ---------- מפתח אישי לאייג׳נט (גרסת הענן) ----------
+# מאפשר לאייג׳נט לנהל את התיק בלי כניסה בדפדפן. אחד לכל משתמש, ומפתח חדש מחליף את הקודם.
 AGENT_KEY_PREFIX = "gw_"
 AGENT_KEY_DAYS = 365
 AGENT_KEY_TOUCH_EVERY = timedelta(minutes=5)  # לא כותבים "שימוש אחרון" בכל בקשה
@@ -135,7 +135,7 @@ def _user_from_agent_key(key: str) -> dict:
     row = store.find_agent_key(_key_hash(key))
     now = datetime.now(timezone.utc)
     if row is None or datetime.fromisoformat(row["expires_at"]) <= now:
-        raise HTTPException(401, "המפתח לא תקין, בוטל או שפג תוקפו. אפשר ליצור מפתח חדש באתר, תחת חיבור אג'נט")
+        raise HTTPException(401, "המפתח לא תקין, בוטל או שפג תוקפו. אפשר ליצור מפתח חדש באתר, תחת חיבור אייג׳נט")
     used = row["last_used_at"]
     if used is None or now - datetime.fromisoformat(used) > AGENT_KEY_TOUCH_EVERY:
         try:
@@ -146,9 +146,9 @@ def _user_from_agent_key(key: str) -> dict:
 
 
 def account_owner(user: dict = Depends(current_user)) -> dict:
-    """פעולות על החשבון עצמו: רק מי שנכנס לחשבון, ולא אג'נט עם מפתח."""
+    """פעולות על החשבון עצמו: רק מי שנכנס לחשבון, ולא אייג׳נט עם מפתח."""
     if user.get("agent"):
-        raise HTTPException(403, "הפעולה הזו זמינה רק אחרי כניסה לחשבון, ולא עם מפתח של אג'נט")
+        raise HTTPException(403, "הפעולה הזו זמינה רק אחרי כניסה לחשבון, ולא עם מפתח של אייג׳נט")
     if config.AUTH_MODE == "local":
         raise HTTPException(404, "אין חשבון בהרצה מקומית")
     return user
@@ -511,7 +511,7 @@ def watchlist(user: dict = Depends(current_user)):
 
 @app.delete("/api/account")
 def delete_account(user: dict = Depends(account_owner)):
-    """מחיקה מלאה: חשבון ההתחברות, התיק והמפתח של האג'נט (cascade ב-DB)."""
+    """מחיקה מלאה: חשבון ההתחברות, התיק והמפתח של האייג׳נט (cascade ב-DB)."""
     store.delete_user(user["id"])
     for token in [t for t, (u, _) in list(_user_cache.items()) if u["id"] == user["id"]]:
         _user_cache.pop(token, None)

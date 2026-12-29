@@ -44,7 +44,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ join_date: joinDate }),
     }),
-  // המפתח האישי של אג'נט. המפתח עצמו חוזר רק מהיצירה, ואחר כך רק התאריכים שלו (או null).
+  // המפתח האישי של אייג׳נט. המפתח עצמו חוזר רק מהיצירה, ואחר כך רק התאריכים שלו (או null).
   agentKey: () => j('/api/agent-key'),
   createAgentKey: () => j('/api/agent-key', { method: 'POST' }),
   deleteAgentKey: () => j('/api/agent-key', { method: 'DELETE' }),

@@ -4,11 +4,11 @@ import { api } from './api';
 import Dialog from './Dialog';
 import { Button, CloseButton, ErrorNotice } from './ui';
 
-// חיבור אג'נט: יצירה, החלפה וביטול של המפתח האישי. המפתח מוצג פעם אחת, מיד אחרי היצירה.
+// חיבור אייג׳נט: יצירה, החלפה וביטול של המפתח האישי. המפתח מוצג פעם אחת, מיד אחרי היצירה.
 
 const date = (iso) => new Date(iso).toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric' });
 
-// מה שמדביקים לאג'נט: איפה ההוראות, מה המפתח, ולאן מותר לשלוח אותו.
+// מה שמדביקים לאייג׳נט: איפה ההוראות, מה המפתח, ולאן מותר לשלוח אותו.
 const agentText = (key) => [
   "זה מפתח לתיק שלי בגמלע Wise. צריך לקרוא קודם את ההוראות:",
   `${window.location.origin}/llms.txt`,
@@ -17,8 +17,8 @@ const agentText = (key) => [
 ].join('\n');
 
 const CONFIRM = {
-  replace: { text: 'המפתח הקיים יפסיק לעבוד מיד, וצריך יהיה לתת לאג\'נט את המפתח החדש.', action: 'החלפת המפתח' },
-  revoke: { text: 'האג\'נט יפסיק לראות את התיק ולשנות אותו. אפשר ליצור מפתח חדש בכל עת.', action: 'ביטול המפתח' },
+  replace: { text: 'המפתח הקיים יפסיק לעבוד מיד, וצריך יהיה לתת לאייג׳נט את המפתח החדש.', action: 'החלפת המפתח' },
+  revoke: { text: 'האייג׳נט יפסיק לראות את התיק ולשנות אותו. אפשר ליצור מפתח חדש בכל עת.', action: 'ביטול המפתח' },
 };
 
 export default function AgentKey({ onClose }) {
@@ -52,13 +52,13 @@ export default function AgentKey({ onClose }) {
   };
 
   return (
-    <Dialog label="חיבור אג'נט" onClose={onClose} className="max-w-md p-5 max-h-[90vh] overflow-y-auto">
+    <Dialog label="חיבור אייג׳נט" onClose={onClose} className="max-w-md p-5 max-h-[90vh] overflow-y-auto">
       <div className="flex items-center justify-between gap-3">
-        <h3 className="flex items-center gap-2 text-base font-bold text-slate-900"><Bot className="w-5 h-5 text-slate-600" aria-hidden="true" />חיבור אג'נט</h3>
+        <h3 className="flex items-center gap-2 text-base font-bold text-slate-900"><Bot className="w-5 h-5 text-slate-600" aria-hidden="true" />חיבור אייג׳נט</h3>
         <CloseButton onClick={onClose} />
       </div>
       <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-        מפתח אישי מאפשר לאג'נט AI לראות את התיק שלך ולשנות אותו, בלי להיכנס לחשבון. הוא לא יכול למחוק את החשבון.
+        מפתח אישי מאפשר לאייג׳נט AI לראות את התיק שלך ולשנות אותו, בלי להיכנס לחשבון. הוא לא יכול למחוק את החשבון.
       </p>
 
       {info === undefined ? !err && (
@@ -76,7 +76,7 @@ export default function AgentKey({ onClose }) {
           <p className="text-sm font-bold text-slate-900">המפתח מוצג רק עכשיו. צריך להעתיק אותו לפני שסוגרים את החלון.</p>
           <code dir="ltr" aria-label="המפתח" className="block mt-2 p-3 rounded-lg bg-slate-100 border border-slate-200 text-sm text-slate-900 break-all select-all">{newKey}</code>
           <div className="flex flex-wrap gap-2 mt-3">
-            <Button variant="primary" onClick={() => copy(agentText(newKey), 'text')} className="flex-1"><Copy className="w-4 h-4" aria-hidden="true" />{copied === 'text' ? 'הועתק ✓' : "העתקה עם הוראות לאג'נט"}</Button>
+            <Button variant="primary" onClick={() => copy(agentText(newKey), 'text')} className="flex-1"><Copy className="w-4 h-4" aria-hidden="true" />{copied === 'text' ? 'הועתק ✓' : "העתקה עם הוראות לאייג׳נט"}</Button>
             <Button onClick={() => copy(newKey, 'key')}>{copied === 'key' ? 'הועתק ✓' : 'רק המפתח'}</Button>
           </div>
           <p role="status" className="sr-only">{(copied === 'text' || copied === 'key') && 'הועתק'}</p>

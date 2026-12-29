@@ -87,7 +87,7 @@ export default function App() {
   const [renaming, setRenaming] = useState(null); // {fund, value}
   const [removing, setRemoving] = useState(null); // fund
   const [rowBusy, setRowBusy] = useState(false);
-  const [agentKeyOpen, setAgentKeyOpen] = useState(false); // חלון המפתח לאג'נט
+  const [agentKeyOpen, setAgentKeyOpen] = useState(false); // חלון המפתח לאייג׳נט
   const [deletingAccount, setDeletingAccount] = useState(false); // חלון מחיקת החשבון פתוח
   // שמירה שנכשלה, ומוצגת ליד מה שלא נשמר: 'search', 'dialog' או המזהה של הקופה (חודש הצטרפות).
   const [saveFailed, setSaveFailed] = useState(null);
@@ -335,8 +335,8 @@ export default function App() {
               <Plus className="w-4 h-4" /><span className="hidden sm:inline">הוספת קופה</span>
             </Button>
             {!LOCAL_MODE && (<>
-            <Button onClick={() => setAgentKeyOpen(true)} title="חיבור אג'נט AI לתיק שלך" aria-label="חיבור אג'נט" className="max-sm:w-11 max-sm:px-0">
-              <Bot className="w-4 h-4" /><span className="hidden sm:inline">חיבור אג'נט</span>
+            <Button onClick={() => setAgentKeyOpen(true)} title="חיבור אייג׳נט AI לתיק שלך" aria-label="חיבור אייג׳נט" className="max-sm:w-11 max-sm:px-0">
+              <Bot className="w-4 h-4" /><span className="hidden sm:inline">חיבור אייג׳נט</span>
             </Button>
             <button onClick={() => supabase.auth.signOut()} title={`יציאה (${session.user?.email || ''})`} aria-label="יציאה"
               className="inline-flex items-center justify-center w-11 h-11 border border-line-strong text-slate-600 hover:text-status-lag rounded-lg transition cursor-pointer">

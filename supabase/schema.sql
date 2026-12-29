@@ -51,7 +51,7 @@ create policy "delete own" on public.user_products
 grant all on public.user_products to service_role;
 grant select, insert, update, delete on public.user_products to authenticated;
 
--- מפתח אישי לאג'נט: אחד לכל משתמש. נשמר רק ה-hash (SHA-256), ולכן אי אפשר לשחזר ממנו את המפתח.
+-- מפתח אישי לאייג׳נט: אחד לכל משתמש. נשמר רק ה-hash (SHA-256), ולכן אי אפשר לשחזר ממנו את המפתח.
 create table if not exists public.agent_keys (
   user_id      uuid primary key references auth.users(id) on delete cascade,
   key_hash     text not null unique check (key_hash ~ '^[0-9a-f]{64}$'),

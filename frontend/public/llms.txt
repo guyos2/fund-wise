@@ -15,7 +15,7 @@ GemelWise shows information only. It is not investment or pension advice, and it
 
 The user can give you a key that manages their online portfolio through the API, with no browser. If you can send HTTPS requests, this is the simplest way.
 
-To create a key, the user signs in at https://gemelwise.vercel.app/app, clicks "חיבור אג'נט" at the top of the page and then "יצירת מפתח". The key starts with `gw_`, is shown once and works for a year. A new key replaces the old one.
+To create a key, the user signs in at https://gemelwise.vercel.app/app, clicks "חיבור אייג׳נט" at the top of the page and then "יצירת מפתח". The key starts with `gw_`, is shown once and works for a year. A new key replaces the old one.
 
 - Base URL: `https://gemelwise.vercel.app`
 - Send the key in every request, in the header `Authorization: Bearer <key>`

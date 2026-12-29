@@ -106,8 +106,8 @@ export default function Login({ linkError }) {
             <div className="mt-6 pt-5 border-t border-slate-200 flex items-start gap-3">
               <Bot className="w-5 h-5 mt-0.5 flex-shrink-0 text-slate-600" aria-hidden="true" />
               <p className="text-sm leading-relaxed text-slate-600">
-                <strong className="block text-slate-900">אפשר לחבר אג'נט AI</strong>
-                אחרי הכניסה לוחצים על "חיבור אג'נט", והאג'נט יוכל לראות ולעדכן את התיק במקומך.
+                <strong className="block text-slate-900">גם האייג׳נט שלך יכול להתחבר</strong>
+                אחרי הכניסה לוחצים על "חיבור אייג׳נט", מקבלים טוקן ונותנים לאייג׳נט לבצע פעולות בשמך
               </p>
             </div>
           </>)}
