@@ -42,7 +42,7 @@ body { margin: 0; }
   &:focus { outline: none; border-color: var(--color-slate-900); box-shadow: 0 0 0 2px var(--color-amber-400); }
 }
 
-/* הניקוד הזהוב בשם האפליקציה (Wordmark.jsx, וגם ב-docs/index.html): פתח מתחת ל-ג, קמץ מתחת ל-ל.
+/* הניקוד הזהוב בשם האפליקציה (Wordmark.jsx, וגם ב-docs/index.html): סגול מתחת ל-ג, קמץ מתחת ל-ל (גֶמלָע, Gemla).
    ב-Heebo קו הבסיס נמצא 1.05em מראש השורה, והניקוד מתחיל 0.1em מתחתיו. */
 .nq { position: relative; }
 .nq::after, .nq-kamatz::before {
@@ -50,3 +50,6 @@ body { margin: 0; }
 }
 .nq::after { top: 1.15em; width: .38em; height: .14em; margin-left: -.19em; }
 .nq-kamatz::before { top: 1.2em; width: .14em; height: .2em; margin-left: -.07em; }
+/* סגול: שלוש נקודות, שתיים למעלה ואחת באמצע למטה. */
+.nq-segol::after { width: .37em; height: .29em; margin-left: -.185em; border-radius: 0;
+  background: radial-gradient(closest-side, #fbbf24 90%, transparent) left top / .15em .15em no-repeat, radial-gradient(closest-side, #fbbf24 90%, transparent) right top / .15em .15em no-repeat, radial-gradient(closest-side, #fbbf24 90%, transparent) center bottom / .15em .15em no-repeat; }
