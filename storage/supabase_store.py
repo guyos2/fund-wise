@@ -23,7 +23,7 @@ class SupabaseStore(Storage):
         raise NotImplementedError("משתמשים מנוהלים ע\"י Supabase Auth")
 
     def delete_user(self, user_id: str) -> None:
-        """מוחק את המשתמש מ-Supabase Auth. user_products ו-agent_keys נמחקות איתו
+        """מוחק את המשתמש מ-Supabase Auth. user_products,‏ agent_keys ו-email_prefs נמחקות איתו
         (on delete cascade)."""
         self.client.auth.admin.delete_user(user_id)
 
@@ -78,3 +78,17 @@ class SupabaseStore(Storage):
 
     def delete_agent_key(self, user_id: str) -> None:
         self.client.table("agent_keys").delete().eq("user_id", user_id).execute()
+
+    # --- הסכמה להודעות במייל (גרסת הענן בלבד) ---
+    def get_email_prefs(self, user_id: str) -> Optional[dict]:
+        return self._email_prefs("user_id", user_id)
+
+    def find_email_prefs(self, token: str) -> Optional[dict]:
+        return self._email_prefs("unsubscribe_token", token)
+
+    def _email_prefs(self, column: str, value: str) -> Optional[dict]:
+        rows = self.client.table("email_prefs").select("*").eq(column, value).limit(1).execute().data
+        return rows[0] if rows else None
+
+    def save_email_prefs(self, row: dict) -> None:
+        self.client.table("email_prefs").upsert(row).execute()

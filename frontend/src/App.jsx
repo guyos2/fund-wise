@@ -11,6 +11,7 @@ import { supabase, loginFromUrl, LOCAL_MODE } from './supabase';
 import Login from './Login';
 import UpdateNotice from './UpdateNotice';
 import AgentKey from './AgentKey';
+import EmailPrefs, { EmailPrompt } from './EmailPrefs';
 import Dialog, { useDialog } from './Dialog';
 import LogoMark from './LogoMark';
 import Wordmark from './Wordmark';
@@ -26,6 +27,7 @@ const readStoredTimeframes = () => {
   try { return parseTimeframes(localStorage.getItem(TIMEFRAMES_STORAGE_KEY)); } catch { return parseTimeframes(null); }
 };
 const SAVE_FAILED = 'השמירה נכשלה. אפשר לנסות שוב בעוד רגע.';
+const FUNDS_BEFORE_PROMPT = 2; // כמה קופות בתיק לפני ששואלים על תזכורות
 const TYPE_FILTERS = ['הכל', 'קרן השתלמות', 'קופת גמל', 'גמל להשקעה', 'קרן פנסיה'];
 
 // פלוס רק לפער מהממוצע (withSign). מינוס אמיתי (U+2212): המקף של Heebo קצר מדי ליד ספרות.
@@ -89,6 +91,8 @@ export default function App() {
   const [rowBusy, setRowBusy] = useState(false);
   const [agentKeyOpen, setAgentKeyOpen] = useState(false); // חלון המפתח לאייג׳נט
   const [deletingAccount, setDeletingAccount] = useState(false); // חלון מחיקת החשבון פתוח
+  const [emailPrefs, setEmailPrefs] = useState(undefined); // undefined=לא ידוע, null=עוד לא נשאלה השאלה
+  const [emailPrefsOpen, setEmailPrefsOpen] = useState(false);
   // שמירה שנכשלה, ומוצגת ליד מה שלא נשמר: 'search', 'dialog' או המזהה של הקופה (חודש הצטרפות).
   const [saveFailed, setSaveFailed] = useState(null);
 
@@ -111,7 +115,7 @@ export default function App() {
       setLoginError(err);
       sub = supabase.auth.onAuthStateChange((_e, s) => {
         if (s) setLoginError(null);
-        else setWatchlist([]); // שהתיק לא יישאר בזיכרון למי שיתחבר אחר כך
+        else { setWatchlist([]); setEmailPrefs(undefined); } // שהתיק לא יישאר בזיכרון למי שיתחבר אחר כך
         setSession(s ?? null);
       }).data.subscription;
     });
@@ -123,6 +127,7 @@ export default function App() {
     if (!session) return;
     api.meta().then(setMeta).catch(() => {});
     refreshWatchlist();
+    if (!LOCAL_MODE) api.emailPrefs().then(setEmailPrefs).catch(() => {}); // בכשל פשוט לא שואלים
   }, [session, refreshWatchlist]);
 
   const deleteAccount = useCallback(async () => {
@@ -285,6 +290,10 @@ export default function App() {
   const filteredWatch = filterWatchlist(watchlist, watchlistSearch, statusFilter);
 
   const deepWinRate = deepDive?.winRate;
+
+  // שואלים רק כשהתיק מוכן ושום חלון לא פתוח, כדי לא לקטוע הוספה של קופות.
+  const askAboutEmail = emailPrefs === null && !loadingWatch && !watchError && watchlist.length >= FUNDS_BEFORE_PROMPT
+    && !(isSearchModalOpen || isPanelOpen || deepDive || renaming || removing || agentKeyOpen || emailPrefsOpen || deletingAccount);
 
   const closePanel = () => setIsPanelOpen(false);
   const closeSearch = () => { setIsSearchModalOpen(false); setSaveFailed(null); };
@@ -497,6 +506,7 @@ export default function App() {
           <span>חשבון: <bdi>{session.user?.email}</bdi></span>
           <a href="/terms" className="tap-area underline hover:text-slate-800">תנאי שימוש</a>
           <a href="/privacy" className="tap-area underline hover:text-slate-800">מדיניות פרטיות</a>
+          <button onClick={() => setEmailPrefsOpen(true)} className="tap-area underline hover:text-slate-800 cursor-pointer">הודעות במייל</button>
           <button onClick={() => setDeletingAccount(true)} className="tap-area underline hover:text-status-lag cursor-pointer">מחיקת חשבון</button>
         </footer>
       )}
@@ -765,6 +775,9 @@ export default function App() {
       )}
 
       {agentKeyOpen && <AgentKey onClose={() => setAgentKeyOpen(false)} />}
+
+      {askAboutEmail && <EmailPrompt email={session.user?.email} onDone={setEmailPrefs} />}
+      {emailPrefsOpen && <EmailPrefs onSaved={setEmailPrefs} onClose={() => setEmailPrefsOpen(false)} />}
 
       {deletingAccount && (
         <ConfirmDialog title="מחיקת חשבון" action="מחיקת החשבון" busy={rowBusy} onConfirm={deleteAccount} onClose={closeRowDialog}
