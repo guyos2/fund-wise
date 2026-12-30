@@ -547,6 +547,56 @@ def revoke_agent_key(user: dict = Depends(account_owner)):
     return {"ok": True}
 
 
+# ---------- הסכמה להודעות במייל (גרסת הענן) ----------
+# שולחים רק למי שאישר. כל מייל צריך לכלול קישור ל-/unsubscribe?token=<unsubscribe_token>,
+# ובכותרות: List-Unsubscribe עם /api/unsubscribe?token=... ו-List-Unsubscribe-Post.
+EMAIL_CONSENT_VERSION = "2026-12"  # הנוסח שאושר (frontend/src/EmailPrefs.jsx). מעדכנים כשהוא משתנה
+
+
+class EmailPrefsItem(BaseModel):
+    reminders: bool
+    marketing: bool
+
+
+def _save_email_prefs(user_id: str, old: Optional[dict], choice: dict) -> None:
+    now = datetime.now(timezone.utc).isoformat()
+    row = {"user_id": user_id, "updated_at": now,
+           # הקישור במיילים שכבר נשלחו חייב להמשיך לעבוד, ולכן לא מתחלף
+           "unsubscribe_token": old["unsubscribe_token"] if old else secrets.token_urlsafe(32)}
+    for kind, allowed in choice.items():
+        row[kind] = allowed
+        newly = allowed and not (old and old[kind])
+        # מועד האישור והנוסח נשמרים גם אחרי הסרה: הם ההוכחה להודעות שנשלחו לפניה
+        for field, value in (("approved_at", now), ("version", EMAIL_CONSENT_VERSION)):
+            row[f"{kind}_{field}"] = value if newly else (old or {}).get(f"{kind}_{field}")
+    store.save_email_prefs(row)
+
+
+@app.get("/api/email-prefs")
+def email_prefs(user: dict = Depends(account_owner)):
+    """מה אושר, או null אם עוד לא נשאלה השאלה."""
+    row = store.get_email_prefs(user["id"])
+    return {"reminders": row["reminders"], "marketing": row["marketing"]} if row else None
+
+
+@app.put("/api/email-prefs")
+def set_email_prefs(item: EmailPrefsItem, user: dict = Depends(account_owner)):
+    _save_email_prefs(user["id"], store.get_email_prefs(user["id"]), item.model_dump())
+    return item
+
+
+@app.post("/api/unsubscribe")
+def unsubscribe(token: str):
+    """הסרה מכל ההודעות לפי הקישור שבמייל, בלי כניסה. POST בלבד: פתיחת הקישור לא מסירה."""
+    if config.AUTH_MODE == "local":
+        raise HTTPException(404, "אין חשבון בהרצה מקומית")
+    row = store.find_email_prefs(token)
+    if row is None:
+        raise HTTPException(404, "הקישור לא תקין")
+    _save_email_prefs(row["user_id"], row, {"reminders": False, "marketing": False})
+    return {"ok": True}
+
+
 def _valid_fund_id(value: str) -> str:
     value = value.strip()
     if not re.fullmatch(r"[0-9]{1,10}", value):

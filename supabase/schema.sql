@@ -64,3 +64,25 @@ create table if not exists public.agent_keys (
 alter table public.agent_keys enable row level security;
 revoke all on public.agent_keys from anon, authenticated;
 grant all on public.agent_keys to service_role;
+
+-- הסכמה להודעות במייל. אין שורה = עוד לא נשאלה השאלה. מועד האישור והנוסח נשמרים גם אחרי הסרה.
+create table if not exists public.email_prefs (
+  user_id               uuid primary key references auth.users(id) on delete cascade,
+  reminders             boolean not null default false,
+  reminders_approved_at timestamptz,
+  reminders_version     text,
+  marketing             boolean not null default false,
+  marketing_approved_at timestamptz,
+  marketing_version     text,
+  unsubscribe_token     text not null unique,
+  updated_at            timestamptz not null,
+  constraint email_prefs_consent check (
+    (not reminders or (reminders_approved_at is not null and reminders_version is not null))
+    and (not marketing or (marketing_approved_at is not null and marketing_version is not null))
+  )
+);
+
+-- רק השרת ניגש לטבלה, כמו agent_keys.
+alter table public.email_prefs enable row level security;
+revoke all on public.email_prefs from anon, authenticated;
+grant all on public.email_prefs to service_role;

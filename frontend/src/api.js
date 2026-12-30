@@ -48,5 +48,14 @@ export const api = {
   agentKey: () => j('/api/agent-key'),
   createAgentKey: () => j('/api/agent-key', { method: 'POST' }),
   deleteAgentKey: () => j('/api/agent-key', { method: 'DELETE' }),
+  // הסכמה להודעות במייל: {reminders, marketing}, או null אם עוד לא נשאלה השאלה.
+  emailPrefs: () => j('/api/email-prefs'),
+  saveEmailPrefs: (prefs) =>
+    j('/api/email-prefs', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(prefs),
+    }),
+  unsubscribe: (token) => j(`/api/unsubscribe?token=${encodeURIComponent(token)}`, { method: 'POST' }),
   deleteAccount: () => j('/api/account', { method: 'DELETE' }),
 };

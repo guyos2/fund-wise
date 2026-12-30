@@ -9,7 +9,7 @@ import pytest
 from storage.supabase_store import SupabaseStore
 from tests.test_api import TestClient, main_mod  # noqa: F401  (fixture)
 
-PRIMARY_KEY = {"user_products": "id", "agent_keys": "user_id"}
+PRIMARY_KEY = {"user_products": "id", "agent_keys": "user_id", "email_prefs": "user_id"}
 
 
 class Query:
@@ -64,7 +64,7 @@ class Query:
 class FakeSupabase:
     def __init__(self):
         product = {"dataset": "gemel", "nickname": "שלי", "join_date": None}
-        self.tables = {"agent_keys": [], "user_products": [
+        self.tables = {"agent_keys": [], "email_prefs": [], "user_products": [
             {"id": "a", "user_id": "u1", "fund_id": "100", **product},
             {"id": "b", "user_id": "u2", "fund_id": "200", **product}]}
         self.auth = SimpleNamespace(admin=SimpleNamespace(delete_user=self._delete_user))
@@ -121,7 +121,8 @@ def test_key_manages_only_its_owners_portfolio(cloud):
 
 
 @pytest.mark.parametrize("method, path", [
-    ("DELETE", "/api/account"), ("GET", "/api/agent-key"), ("POST", "/api/agent-key"), ("DELETE", "/api/agent-key")])
+    ("DELETE", "/api/account"), ("GET", "/api/agent-key"), ("POST", "/api/agent-key"), ("DELETE", "/api/agent-key"),
+    ("GET", "/api/email-prefs"), ("PUT", "/api/email-prefs")])
 def test_key_cannot_touch_the_account_or_the_keys(cloud, method, path):
     client, db = cloud
     key = _create(client)
