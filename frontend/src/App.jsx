@@ -644,19 +644,22 @@ export default function App() {
               ) : searchResults.length === 0 ? (
                 <div className="py-10 text-center text-sm text-slate-600">לא נמצאו קופות. אפשר לקצר את השם, או לחפש בכל הסוגים.</div>
               ) : searchResults.map((fund) => (
-                <div key={fund.id} className="py-3.5 flex items-center justify-between gap-3 max-md:flex-col max-md:items-stretch hover:bg-slate-50/50 px-2 transition">
+                <div key={fund.id} className="py-3.5 flex items-center justify-between gap-3 max-md:flex-col max-md:items-stretch max-md:gap-2 hover:bg-slate-50/50 px-2 transition">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="text-sm font-bold text-slate-900">{fund.name}</span>
                       <span className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full border border-slate-200 flex-shrink-0">{fund.type}</span>
                       {fund.isOwned && <span className="inline-flex items-center gap-1 text-xs font-bold bg-slate-200 text-slate-900 px-2 py-0.5 rounded-full flex-shrink-0"><Check className="w-3 h-3" aria-hidden="true" />בתיק</span>}
                     </div>
-                    <div className="text-xs text-slate-600 mt-0.5"><strong className="whitespace-nowrap text-slate-900">קוד {fund.code}</strong> · {fund.company} · {fund.category} · <span className="whitespace-nowrap">שנה: <strong className="text-slate-900"><Return value={fund.returns.y1} /></strong></span></div>
+                    <div className="text-xs text-slate-600 mt-0.5"><span className="max-md:hidden"><strong className="text-slate-900">קוד {fund.code}</strong> · </span>{fund.company} · {fund.category}</div>
                   </div>
-                  {/* בנייד הכפתור ברוחב מלא מתחת לפרטים, ולכן עדין יותר: רקע כהה בכל שורה משתלט על שמות הקופות. */}
-                  {fund.isOwned
-                    ? <Button size="sm" onClick={() => setRemoving(fund)} className="w-32 max-md:w-full max-md:border-transparent max-md:text-slate-600 flex-shrink-0"><Trash2 className="w-4 h-4" />הסרה</Button>
-                    : <Button size="sm" variant="primary" disabled={togglingId !== null} onClick={() => addFromSearch(fund)} className="w-32 max-md:w-full max-md:bg-slate-200 max-md:text-slate-900 max-md:hover:bg-slate-300 flex-shrink-0"><Plus className="w-4 h-4" />הוספה לתיק</Button>}
+                  {/* בנייד הכפתור מתחת לפרטים, ומספר הקופה לצידו: כך השם מקבל את כל הרוחב. */}
+                  <div className="flex items-center justify-between gap-3 flex-shrink-0">
+                    <strong className="md:hidden text-sm text-slate-900">קוד {fund.code}</strong>
+                    {fund.isOwned
+                      ? <Button size="sm" onClick={() => setRemoving(fund)} className="w-32"><Trash2 className="w-4 h-4" />הסרה</Button>
+                      : <Button size="sm" variant="primary" disabled={togglingId !== null} onClick={() => addFromSearch(fund)} className="w-32"><Plus className="w-4 h-4" />הוספה לתיק</Button>}
+                  </div>
                 </div>
               ))}
             </div>
