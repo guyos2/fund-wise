@@ -4,7 +4,8 @@ import { api } from './api';
 import Dialog from './Dialog';
 import { Button, CloseButton, ErrorNotice } from './ui';
 
-// הסכמה להודעות במייל. שום תיבה לא מסומנת מראש, ותוכן שיווקי מאושר בנפרד מהתזכורות.
+// הסכמה להודעות במייל. אישור אחד לתזכורות ולתוכן שיווקי, ולכן השיווק חייב להיות כתוב במפורש
+// בשאלה עצמה, לפני הכפתור. אחר כך אפשר להסיר כל אחד מהם בנפרד.
 // שינוי בנוסח שמאשרים מחייב גם עדכון של EMAIL_CONSENT_VERSION ב-backend/main.py.
 
 const SAVE_FAILED = 'השמירה נכשלה. אפשר לנסות שוב בעוד רגע.';
@@ -20,13 +21,12 @@ function Choice({ checked, onChange, children }) {
 
 // השאלה החד-פעמית, אחרי שיש בתיק כמה קופות. סגירה נחשבת "לא תודה", כדי לא לשאול שוב ושוב.
 export function EmailPrompt({ email, onDone }) {
-  const [marketing, setMarketing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
 
   const accept = async () => {
     setBusy(true); setErr(null);
-    try { onDone(await api.saveEmailPrefs({ reminders: true, marketing })); }
+    try { onDone(await api.saveEmailPrefs({ reminders: true, marketing: true })); }
     catch { setErr(SAVE_FAILED); setBusy(false); }
   };
   const decline = () => {
@@ -43,13 +43,12 @@ export function EmailPrompt({ email, onDone }) {
         <CloseButton onClick={decline} />
       </div>
       <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-        אחרי שהוספת את הקופות שלך, לא כדאי לשכוח לבדוק אותן. התזכורת תישלח במייל
-        {email && <> אל <bdi className="font-semibold text-slate-900 break-words">{email}</bdi></>}.
+        אחרי שהוספת את הקופות שלך, לא כדאי לשכוח לבדוק אותן. נשלח אל{' '}
+        {email ? <bdi className="font-semibold text-slate-900 break-words">{email}</bdi> : 'המייל שלך'} תזכורות <strong className="text-slate-900">וגם תוכן שיווקי</strong>.
       </p>
-      <div className="mt-2"><Choice checked={marketing} onChange={setMarketing}>אפשר לשלוח לי גם תוכן שיווקי</Choice></div>
       <ErrorNotice className="mt-3">{err}</ErrorNotice>
-      <div className="flex gap-2 mt-3">
-        <Button variant="primary" busy={busy} onClick={accept} className="flex-1">כן, לתזכר אותי</Button>
+      <div className="flex gap-2 mt-4">
+        <Button variant="primary" busy={busy} onClick={accept} className="flex-1">כן, אפשר לשלוח</Button>
         <Button disabled={busy} onClick={decline}>לא תודה</Button>
       </div>
       <p className="mt-3 text-xs text-slate-600">אפשר להסיר בכל עת, בקישור שבכל מייל או בתחתית המסך.</p>
