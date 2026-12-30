@@ -651,7 +651,7 @@ export default function App() {
                       <span className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full border border-slate-200 flex-shrink-0">{fund.type}</span>
                       {fund.isOwned && <span className="inline-flex items-center gap-1 text-xs font-bold bg-slate-200 text-slate-900 px-2 py-0.5 rounded-full flex-shrink-0"><Check className="w-3 h-3" aria-hidden="true" />בתיק</span>}
                     </div>
-                    <div className="text-xs text-slate-600 mt-0.5">{fund.company} · {fund.category} · <span className="whitespace-nowrap">שנה: <strong className="text-slate-900"><Return value={fund.returns.y1} /></strong></span></div>
+                    <div className="text-xs text-slate-600 mt-0.5"><strong className="whitespace-nowrap text-slate-900">קוד {fund.code}</strong> · {fund.company} · {fund.category} · <span className="whitespace-nowrap">שנה: <strong className="text-slate-900"><Return value={fund.returns.y1} /></strong></span></div>
                   </div>
                   {fund.isOwned
                     ? <Button size="sm" onClick={() => setRemoving(fund)} className="w-32 flex-shrink-0"><Trash2 className="w-4 h-4" />הסרה</Button>
