@@ -27,6 +27,24 @@ alter table public.user_products add constraint user_products_valid check (
   and (join_date is null or join_date ~ '^(19|20)[0-9]{2}(0[1-9]|1[0-2])$')
 );
 
+-- עד 50 קופות למשתמש, גם בכתיבה ישירה דרך ה-API של Supabase. אותו מספר כמו MAX_FUNDS ב-backend/main.py.
+-- קופות שכבר נשמרו לא נפגעות: הבדיקה רק בהוספה.
+create or replace function public.user_products_limit() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  -- נעילה לפי משתמש, אחרת הוספות במקביל היו עוברות את המכסה יחד
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(new.user_id::text, 0));
+  if (select count(*) from public.user_products where user_id = new.user_id) >= 50 then
+    raise exception 'user_products: limit of 50 funds per user' using errcode = 'check_violation';
+  end if;
+  return new;
+end $$;
+revoke execute on function public.user_products_limit() from public, anon, authenticated;
+
+drop trigger if exists user_products_limit on public.user_products;
+create trigger user_products_limit before insert on public.user_products
+  for each row execute function public.user_products_limit();
+
 alter table public.user_products enable row level security;
 
 -- מדיניות: כל פעולה מותרת רק על שורות של המשתמש המחובר.

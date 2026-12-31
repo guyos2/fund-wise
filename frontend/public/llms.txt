@@ -70,6 +70,8 @@ The same requests work online with a key and on a computer without one.
 
 Adding a fund that is already in the portfolio returns `"already": true` and does not add it twice. If you sent a different `join_date`, it is saved and the answer has `"joinDateUpdated": true`. If you sent a different month and that field is missing, the installed version is older: set the month with PATCH.
 
+An online portfolio holds up to 50 funds. Adding another one returns 409: ask the user which fund to remove. If you get 429, you sent too many requests: wait a minute and try again.
+
 Changing or removing a fund that is not in the portfolio returns 404 (older versions: `"ok": false`).
 
 In newer versions `dataset` is optional: the number is enough.

@@ -604,6 +604,10 @@ def _valid_fund_id(value: str) -> str:
     return value
 
 
+# בענן בלבד. נאכף גם במסד הנתונים (supabase/schema.sql), כי אפשר לכתוב אליו גם בלי השרת.
+MAX_FUNDS = 50
+
+
 class WatchItem(BaseModel):
     dataset: Optional[str] = None  # לא חובה: בלעדיו מחפשים את המספר בגמל ובפנסיה יחד
     fund_id: Annotated[str, AfterValidator(_valid_fund_id)]
@@ -623,9 +627,12 @@ def _already_owned(product, join_date: Optional[str]) -> dict:
 def add_watch(item: WatchItem, user: dict = Depends(current_user)):
     """מוסיף קופה לתיק לפי מספר. את המספר מוצאים לפי שם ב-GET /api/search."""
     uid = user["id"]
-    for p in store.get_user_products(uid):
+    products = store.get_user_products(uid)
+    for p in products:
         if item.dataset in (None, p.dataset) and p.fund_id == item.fund_id:
             return _already_owned(p, item.join_date)
+    if config.AUTH_MODE != "local" and len(products) >= MAX_FUNDS:
+        raise HTTPException(409, f"אפשר לשמור עד {MAX_FUNDS} קופות. צריך להסיר קופה כדי להוסיף אחרת")
     datasets = [item.dataset] if item.dataset else config.DATASETS
     found = [(ds, q) for ds in datasets if (q := _find_quote(ds, item.fund_id))]
     if not found:

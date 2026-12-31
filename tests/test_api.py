@@ -540,3 +540,23 @@ def test_changing_a_fund_that_is_not_in_the_portfolio(client):
     assert client.delete(url).status_code == 404
     assert client.patch(url, json={"nickname": "x"}).status_code == 404
     assert client.patch(url + "/joindate", json={"join_date": "202401"}).status_code == 404
+
+
+def test_fund_limit_in_the_cloud(add, main_mod, monkeypatch):
+    monkeypatch.setattr(main_mod, "MAX_FUNDS", 1)  # בתיק כבר יש קופה אחת
+    monkeypatch.setattr(main_mod.config, "AUTH_MODE", "supabase")
+    assert add("200")[0::2] == (409, [])
+    assert add("100")[1]["already"] is True  # קופה שכבר בתיק אינה תוספת
+    monkeypatch.setattr(main_mod, "MAX_FUNDS", 2)
+    assert add("200")[0::2] == (200, [("gemel", "200")])
+
+
+def test_no_fund_limit_locally(local_mod, monkeypatch):
+    saved = []
+    st = FakeLocalStore(users=[(7, "local")])
+    st._p[0].user_id = 7
+    st.add_product = lambda *a: saved.append(a[2])
+    monkeypatch.setattr(local_mod, "store", st)
+    monkeypatch.setattr(local_mod, "MAX_FUNDS", 1)
+    r = TestClient(local_mod.app, base_url=LOCAL_URL).post("/api/watchlist", json={"fund_id": "200"})
+    assert (r.status_code, saved) == (200, ["200"])
