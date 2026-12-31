@@ -1,9 +1,55 @@
-<div dir="rtl" style="background:#f1f5f9;padding:32px 16px;font-family:Heebo,Arial,sans-serif;color:#0f172a;text-align:right">
-  <div style="max-width:440px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;padding:32px">
-    <div style="font-size:18px;font-weight:800">גמלע Wise</div>
-    <h1 style="font-size:28px;font-weight:900;margin:24px 0 8px">כניסה לחשבון</h1>
-    <p style="font-size:16px;color:#334155;margin:0 0 24px">הכפתור פותח את התיק שלך. הקישור חד-פעמי ותקף לזמן מוגבל.</p>
-    <a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}" style="display:inline-block;background:#0f172a;color:#fbbf24;font-size:16px;font-weight:800;text-decoration:none;padding:14px 22px;border-radius:12px">כניסה לגמלע Wise</a>
-    <p style="font-size:14px;color:#475569;margin:24px 0 0">לא ביקשת להיכנס? אפשר להתעלם מהמייל הזה.</p>
-  </div>
-</div>
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>כניסה לגמלע Wise</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Heebo:wght@400;700;800;900&display=swap');
+    @media (max-width: 480px) { .card { padding: 28px 24px !important; } }
+  </style>
+</head>
+<body dir="rtl" style="margin:0;padding:0;background-color:#f1f5f9;">
+  <div style="display:none;max-height:0;overflow:hidden;color:#f1f5f9;font-size:1px;line-height:1px;">הקישור חד-פעמי ותקף לזמן מוגבל.</div>
+  <table role="presentation" dir="rtl" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f1f5f9" style="background-color:#f1f5f9;">
+    <tr>
+      <td align="center" style="padding:32px 16px;">
+        <table role="presentation" dir="rtl" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:440px;font-family:Heebo,'Segoe UI',Arial,sans-serif;color:#0f172a;text-align:right;">
+          <tr>
+            <td style="padding:0 4px 20px;">
+              <table role="presentation" dir="rtl" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td width="36" style="padding-left:10px;"><img src="https://gemlawise.app/apple-touch-icon.png" width="36" height="36" alt="" style="display:block;border:0;border-radius:12px;background-color:#0f172a;"></td>
+                  <td style="font-family:Heebo,'Segoe UI',Arial,sans-serif;font-size:22px;line-height:36px;font-weight:800;color:#0f172a;">גמלע Wise</td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td class="card" align="right" bgcolor="#ffffff" style="background-color:#ffffff;border:1px solid #e2e8f0;border-radius:16px;padding:36px;box-shadow:0 24px 48px -24px rgba(15,23,42,.25);">
+              <h1 style="margin:0;font-size:34px;line-height:42px;font-weight:900;color:#0f172a;">כניסה לחשבון</h1>
+              <p style="margin:12px 0 28px;font-size:18px;line-height:29px;color:#334155;">הכפתור פותח את התיק שלך. הקישור חד-פעמי ותקף לזמן מוגבל.</p>
+              <table role="presentation" dir="rtl" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td align="center" bgcolor="#0f172a" style="background-color:#0f172a;border-radius:12px;">
+                    <a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}" style="display:block;padding:14px 22px;font-family:Heebo,'Segoe UI',Arial,sans-serif;font-size:16px;line-height:24px;font-weight:800;color:#fbbf24;text-decoration:none;border-radius:12px;">כניסה לגמלע Wise</a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:28px 0 0;padding-top:20px;border-top:1px solid #e2e8f0;font-size:14px;line-height:22px;color:#475569;">הכפתור לא עובד? אפשר להעתיק את הקישור לדפדפן:</p>
+              <p dir="ltr" style="margin:4px 0 0;font-size:12px;line-height:18px;text-align:left;word-break:break-all;"><a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}" style="color:#475569;text-decoration:underline;">{{ .RedirectTo }}?token_hash={{ .TokenHash }}</a></p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:20px 4px 0;font-size:14px;line-height:22px;color:#475569;">
+              לא ביקשת להיכנס? אפשר להתעלם מהמייל הזה.<br>
+              <a href="https://gemlawise.app/" style="color:#475569;text-decoration:underline;">gemlawise.app</a>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
