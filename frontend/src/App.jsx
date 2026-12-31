@@ -256,7 +256,7 @@ export default function App() {
     try {
       await api.addFund(fund.dataset, fund.fund_id, fund.name);
       await Promise.all([refreshWatchlist(), runSearch()]);
-    } catch { setSaveFailed('search'); } finally { setTogglingId(null); }
+    } catch (e) { setSaveFailed(e.status === 409 ? 'full' : 'search'); } finally { setTogglingId(null); }
   };
 
   const setJoin = async (fund, ym) => {
@@ -646,6 +646,7 @@ export default function App() {
               </div>
             </div>
             {saveFailed === 'search' && <ErrorNotice className="mx-5 mt-4">{SAVE_FAILED}</ErrorNotice>}
+            {saveFailed === 'full' && <ErrorNotice className="mx-5 mt-4">התיק מלא. צריך להסיר קופה כדי להוסיף אחרת.</ErrorNotice>}
             <div className="flex-1 overflow-y-auto p-5 divide-y divide-slate-100">
               {searchLoading || searchDoneKey !== searchKey ? (
                 <div className="py-10 flex justify-center text-slate-400"><Loader2 className="w-6 h-6 animate-spin" /></div>

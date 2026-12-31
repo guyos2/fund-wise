@@ -68,7 +68,18 @@ GitHub מכבה ריצות מתוזמנות בריפו ציבורי אחרי 60 
 - במייל שיווקי, לפי סעיף 30א לחוק התקשורת: המילה "פרסומת" בתחילת הכותרת, ושם, כתובת ופרטי קשר של השולח.
 - צריך דומיין מאומת ב-Resend, כמו בסעיף 4.
 
-## 7. פתיחה לציבור
+## 7. הגנות
+- **מכסה:** עד 50 קופות למשתמש, נאכף ב-`supabase/schema.sql` וב-`MAX_FUNDS` שב-`backend/main.py`. משנים בשניהם.
+- **הגבלת קצב (Vercel):** Firewall → Rules → New Rule. תנאי: Request Path מתחיל ב-`/api/`. פעולה: Rate Limit,
+  Fixed Window, 60 שניות, 120 בקשות, לפי IP, ותשובת 429. שומרים ומפרסמים (Publish).
+- **`main` (GitHub):** Settings → Rules → Rulesets → New branch ruleset, במצב Active על ה-default branch:
+  Restrict deletions, Block force pushes, Require a pull request (0 אישורים), ו-Require status checks עם
+  `backend` ו-`frontend`. בלי זה הבדיקות לא חוסמות מיזוג, וסקריפטי ההתקנה מוגשים ישירות מ-`main`.
+- **כותרות אבטחה:** ב-`vercel.json`. ה-CSP מתיר רק את הסקריפטים שלנו, ולכן שירות חיצוני חדש (סקריפט, גופן, API)
+  מחייב הוספה שם. שינוי בסקריפט שב-`docs/index.html` מחייב hash חדש, ו-`tests/test_security_config.py` נכשל עד שמעדכנים.
+  סרגל הכלים של Vercel בתצוגה מקדימה נחסם גם הוא.
+
+## 8. פתיחה לציבור
 - עמוד הבית של הענן הוא אותו קובץ, `docs/index.html`; האפליקציה עצמה ב-`/app`.
 - ממלאים את `CLOUD_URL` ב-`docs/index.html`, ואז מופיע גם ב-GitHub Pages הקישור לחשבון אונליין.
 - עוברים על `frontend/src/Privacy.jsx` עם עורך דין.
