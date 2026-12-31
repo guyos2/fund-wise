@@ -28,3 +28,12 @@ def test_fund_limit_is_the_same_in_the_database():
     limit = re.search(r"^MAX_FUNDS = (\d+)$", (ROOT / "backend/main.py").read_text(encoding="utf-8"), re.M).group(1)
     sql = (ROOT / "supabase/schema.sql").read_text(encoding="utf-8")
     assert f"where user_id = new.user_id) >= {limit} then" in sql
+
+
+def test_csp_allows_the_analytics_host():
+    code = (ROOT / "frontend/src/analytics.js").read_text(encoding="utf-8")
+    assert re.search(r"api_host: '([^']+)'", code).group(1) in _csp()["connect-src"]
+
+
+def test_local_package_is_built_without_analytics():
+    assert 'VITE_POSTHOG_KEY=""' in (ROOT / "tools/build_package.py").read_text(encoding="utf-8")

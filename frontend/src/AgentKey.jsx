@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Bot, Copy, Loader2 } from 'lucide-react';
 import { api } from './api';
+import { track } from './analytics';
 import Dialog from './Dialog';
 import { Button, CloseButton, ErrorNotice } from './ui';
 
@@ -43,6 +44,7 @@ export default function AgentKey({ onClose }) {
   };
   const create = () => run(async () => {
     const { key, ...created } = await api.createAgentKey();
+    if (!info) track('agent_key_created'); // לא בהחלפה של מפתח קיים
     setInfo(created); setNewKey(key); setCopied(null);
   });
   const revoke = () => run(async () => { await api.deleteAgentKey(); setInfo(null); setNewKey(null); });

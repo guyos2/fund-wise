@@ -15,6 +15,9 @@ export const EMAIL_LOGIN = import.meta.env.VITE_EMAIL_LOGIN === 'true';
 const URL_PARAMS = new URLSearchParams(
   window.location.search || window.location.hash.replace(/^#/, ''));
 
+// הטעינה הזו היא חזרה מכניסה, ולא רענון של דף שכבר מחוברים בו.
+export const RETURNED_FROM_LOGIN = URL_PARAMS.has('code') || URL_PARAMS.has('token_hash');
+
 // PKCE flow: ה-OAuth חוזר עם ?code= (במקום #access_token), ו-supabase-js מחליף אותו
 // ל-session בקריאה אחת (exchangeCodeForSession) שמחזירה גם את המשתמש — ובכך נמנעת
 // הקריאה הנפרדת ל-/auth/v1/user שמחזירה 401 בזרימת implicit. זו גם הזרימה המומלצת ל-SPA.

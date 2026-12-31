@@ -7,7 +7,8 @@ import {
   BarChart3, ScanSearch, Bot,
 } from 'lucide-react';
 import { api } from './api';
-import { supabase, loginFromUrl, LOCAL_MODE } from './supabase';
+import { supabase, loginFromUrl, LOCAL_MODE, RETURNED_FROM_LOGIN } from './supabase';
+import { track, identifyUser, forgetUser } from './analytics';
 import Login from './Login';
 import UpdateNotice from './UpdateNotice';
 import AgentKey from './AgentKey';
@@ -20,6 +21,7 @@ import {
   STATUS, fundStatus, computeKpiStats, filterWatchlist,
   TIMEFRAMES, TIMEFRAMES_STORAGE_KEY, parseTimeframes, toggleTimeframe, defaultSortKey, isDefaultTimeframes,
   ymSlash, lateStart, sortByReturn, averageReturn, topFundId, placeOf, gapColor, parseMonth, sourceName,
+  isFirstLogin, PRODUCT_TYPES,
 } from './logic';
 
 // העדפת תצוגה בלבד (אילו טווחים מוצגים) — נשמרת בדפדפן. localStorage עלול להיות חסום.
@@ -109,11 +111,15 @@ export default function App() {
   useEffect(() => {
     if (LOCAL_MODE) { setSession({ local: true, user: {} }); return undefined; }
     // נרשמים לשינויים רק אחרי שהטיפול בקישור הסתיים, אחרת דף הכניסה מופיע לפני התוצאה.
-    let sub; let cancelled = false;
+    let sub; let cancelled = false; let signupSent = false;
     loginFromUrl.then((err) => {
       if (cancelled) return;
       setLoginError(err);
-      sub = supabase.auth.onAuthStateChange((_e, s) => {
+      sub = supabase.auth.onAuthStateChange((event, s) => {
+        if (s) {
+          identifyUser(s.user.id);
+          if (RETURNED_FROM_LOGIN && !signupSent && isFirstLogin(s.user)) { signupSent = true; track('signup_completed'); }
+        } else if (event === 'SIGNED_OUT') forgetUser();
         if (s) setLoginError(null);
         else { setWatchlist([]); setEmailPrefs(undefined); } // שהתיק לא יישאר בזיכרון למי שיתחבר אחר כך
         setSession(s ?? null);
@@ -211,6 +217,7 @@ export default function App() {
       const data = await api.category(fund.dataset, fund.fund_id);
       if (request !== panelRequest.current) return; // בינתיים נפתחה קופה אחרת
       setPanelData(data);
+      track('comparison_opened');
       // אם הגדרת מועד הצטרפות — מתחילים ממוינים לפי "מאז הצטרפות" (זו ההשוואה הרלוונטית).
       setPanelSortKey(defaultSortKey(data.joinDate, visibleTf));
       setPanelSortDirection('desc');
@@ -255,6 +262,7 @@ export default function App() {
     setTogglingId(fund.id); setSaveFailed(null);
     try {
       await api.addFund(fund.dataset, fund.fund_id, fund.name);
+      track('fund_added', { product_type: PRODUCT_TYPES[fund.type] });
       await Promise.all([refreshWatchlist(), runSearch()]);
     } catch (e) { setSaveFailed(e.status === 409 ? 'full' : 'search'); } finally { setTogglingId(null); }
   };

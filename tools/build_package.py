@@ -43,8 +43,9 @@ def main() -> None:
     os.makedirs(STAGE)
 
     # ממשק בנוי במצב local. משתני הסביבה דורסים frontend/.env של המפתח, כדי שמפתחות
-    # Supabase לא ייכנסו לחבילה ציבורית בטעות.
-    env = dict(os.environ, VITE_AUTH_MODE="local", VITE_SUPABASE_URL="", VITE_SUPABASE_ANON_KEY="")
+    # Supabase לא ייכנסו לחבילה ציבורית בטעות, ושמדידת השימוש תישאר כבויה בה.
+    env = dict(os.environ, VITE_AUTH_MODE="local", VITE_SUPABASE_URL="", VITE_SUPABASE_ANON_KEY="",
+               VITE_POSTHOG_KEY="")
     npm = "npm.cmd" if sys.platform == "win32" else "npm"
     subprocess.check_call([npm, "run", "build", "--", "--outDir", os.path.join(STAGE, "frontend", "dist"),
                            "--emptyOutDir"], cwd=os.path.join(ROOT, "frontend"), env=env)
