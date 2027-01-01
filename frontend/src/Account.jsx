@@ -4,9 +4,9 @@ import Dialog from './Dialog';
 import EmailChoices from './EmailPrefs';
 import { Button, CloseButton } from './ui';
 
-// החשבון שלי: עם איזה מייל מחוברים, מה אושר לשלוח, והתנתקות. רק בגרסת הענן.
+// החשבון שלי: עם איזה מייל מחוברים, מה אושר לשלוח, התנתקות ומחיקת חשבון. רק בגרסת הענן.
 
-export default function Account({ email, onEmailPrefs, onSignOut, onClose }) {
+export default function Account({ email, onEmailPrefs, onSignOut, onDelete, onClose }) {
   return (
     <Dialog label="החשבון שלי" onClose={onClose} className="max-w-sm p-5 max-h-[90vh] overflow-y-auto">
       <div className="flex items-center justify-between gap-3">
@@ -21,6 +21,9 @@ export default function Account({ email, onEmailPrefs, onSignOut, onClose }) {
       </section>
 
       <Button onClick={onSignOut} className="w-full mt-4"><LogOut className="w-4 h-4" aria-hidden="true" />התנתקות</Button>
+      <p className="mt-4 text-center text-xs text-slate-600">
+        <button type="button" onClick={onDelete} className="tap-area underline hover:text-status-lag cursor-pointer">מחיקת חשבון</button>
+      </p>
     </Dialog>
   );
 }

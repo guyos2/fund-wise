@@ -142,7 +142,7 @@ export default function App() {
     try {
       await api.deleteAccount();
     } catch { setSaveFailed('dialog'); return; } finally { setRowBusy(false); }
-    setDeletingAccount(false);
+    setDeletingAccount(false); setAccountOpen(false);
     // scope local: המשתמש כבר לא קיים בשרת, צריך רק לנקות את הדפדפן
     await supabase.auth.signOut({ scope: 'local' });
   }, []);
@@ -514,7 +514,6 @@ export default function App() {
           {/* בכרטיסייה חדשה, כדי שהתיק יישאר פתוח: הקישור "חזרה" בדפים האלה מוביל לעמוד הבית. */}
           <a href="/terms" target="_blank" rel="noopener" title="נפתח בכרטיסייה חדשה" className="tap-area underline hover:text-slate-800">תנאי שימוש</a>
           <a href="/privacy" target="_blank" rel="noopener" title="נפתח בכרטיסייה חדשה" className="tap-area underline hover:text-slate-800">מדיניות פרטיות</a>
-          <button onClick={() => setDeletingAccount(true)} className="tap-area underline hover:text-status-lag cursor-pointer">מחיקת חשבון</button>
         </footer>
       )}
 
@@ -786,7 +785,7 @@ export default function App() {
 
       {askAboutEmail && <EmailPrompt email={session.user?.email} onDone={setEmailPrefs} />}
       {accountOpen && (
-        <Account email={session.user?.email} onEmailPrefs={setEmailPrefs} onClose={() => setAccountOpen(false)}
+        <Account email={session.user?.email} onEmailPrefs={setEmailPrefs} onDelete={() => setDeletingAccount(true)} onClose={() => setAccountOpen(false)}
           onSignOut={() => { setAccountOpen(false); supabase.auth.signOut(); }} />
       )}
 
