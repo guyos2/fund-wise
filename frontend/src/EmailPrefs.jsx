@@ -50,9 +50,7 @@ export function EmailPrompt({ email, onDone }) {
 // שינוי הבחירה בכל זמן, בתוך "החשבון שלי". כל שינוי נשמר מיד.
 export default function EmailChoices({ onSaved }) {
   const [prefs, setPrefs] = useState(undefined); // undefined=טוען
-  const [saved, setSaved] = useState({}); // ליד אילו מתגים מופיע וי
   const [err, setErr] = useState(null);
-  const latest = useRef(null);
   const queue = useRef(Promise.resolve()); // שמירה אחר שמירה, כדי שהבחירה האחרונה היא שתישאר
 
   const load = useCallback(() => {
@@ -62,25 +60,23 @@ export default function EmailChoices({ onSaved }) {
   }, []);
   useEffect(() => { load(); }, [load]);
 
-  const change = (key, value) => {
-    const next = { ...prefs, [key]: value };
-    latest.current = next;
-    setPrefs(next); setSaved((s) => ({ ...s, [key]: false })); setErr(null);
+  const change = (choice) => {
+    const next = { ...prefs, ...choice };
+    setPrefs(next); setErr(null);
     queue.current = queue.current.then(() => api.saveEmailPrefs(next))
-      .then((p) => { onSaved(p); if (latest.current[key] === value) setSaved((s) => ({ ...s, [key]: true })); })
-      .catch(() => load().then(() => { setSaved({}); setErr((e) => e || SAVE_FAILED); })); // חוזרים למה ששמור באמת
+      .then(onSaved)
+      .catch(() => load().then(() => setErr((e) => e || SAVE_FAILED))); // חוזרים למה ששמור באמת
   };
 
   return (<>
     {prefs ? (
       <div className="mt-1">
-        <Switch checked={prefs.reminders} saved={saved.reminders} onChange={(v) => change('reminders', v)}>תזכורת לבדוק את הקופות מדי פעם</Switch>
-        <Switch checked={prefs.marketing} saved={saved.marketing} onChange={(v) => change('marketing', v)}>תוכן שיווקי</Switch>
+        <Switch checked={prefs.reminders} onChange={(reminders) => change({ reminders })}>תזכורת לבדוק את הקופות מדי פעם</Switch>
+        <Switch checked={prefs.marketing} onChange={(marketing) => change({ marketing })}>תוכן שיווקי</Switch>
       </div>
     ) : !err && (
       <div role="status" aria-label="טעינה" className="py-6 flex justify-center text-slate-400"><Loader2 className="w-6 h-6 animate-spin" /></div>
     )}
-    <p role="status" className="sr-only">{(saved.reminders || saved.marketing) && 'הבחירה נשמרה.'}</p>
     <ErrorNotice className="mt-2">{err}</ErrorNotice>
     {!prefs && err && <Button onClick={load} className="w-full mt-3">ניסיון נוסף</Button>}
   </>);

@@ -45,12 +45,10 @@ export function FilterChip({ selected, onClick, children }) {
 }
 
 // הגדרה שנשמרת מיד: טקסט בצד אחד ומתג בצד השני. כל השורה לחיצה.
-// saved: וי ליד המתג אחרי השמירה. המקום שלו שמור תמיד, כדי שהשורה לא תזוז.
-export function Switch({ checked, saved, onChange, children }) {
+export function Switch({ checked, onChange, children }) {
   return (
     <label className="tap py-1.5 flex items-center justify-between gap-3 text-sm text-slate-700 cursor-pointer">
-      <span className="flex-1">{children}</span>
-      <Check aria-hidden="true" className={`w-4 h-4 flex-shrink-0 text-slate-900 transition-opacity ${saved ? '' : 'opacity-0'}`} />
+      {children}
       <span className="relative inline-flex flex-shrink-0">
         <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)}
           className="peer appearance-none w-10 h-6 rounded-full border border-line-strong bg-white checked:bg-slate-900 checked:border-slate-900 transition cursor-pointer" />
