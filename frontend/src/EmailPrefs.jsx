@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { api } from './api';
 import Dialog from './Dialog';
+import posthog from './posthog.js';
 import { Button, CloseButton, ErrorNotice } from './ui';
 
 // הסכמה להודעות במייל. אישור אחד לתזכורות ולתוכן שיווקי, ולכן השיווק חייב להיות כתוב במפורש
@@ -26,13 +27,18 @@ export function EmailPrompt({ email, onDone }) {
 
   const accept = async () => {
     setBusy(true); setErr(null);
-    try { onDone(await api.saveEmailPrefs({ reminders: true, marketing: true })); }
-    catch { setErr(SAVE_FAILED); setBusy(false); }
+    try {
+      const saved = await api.saveEmailPrefs({ reminders: true, marketing: true });
+      posthog.capture('email_preferences_saved', { reminders: true, marketing: true, source: 'prompt' });
+      onDone(saved);
+    } catch { setErr(SAVE_FAILED); setBusy(false); }
   };
   const decline = () => {
     if (busy) return;
     const none = { reminders: false, marketing: false };
-    api.saveEmailPrefs(none).catch(() => {}); // אם לא נשמר, השאלה תופיע שוב בכניסה הבאה
+    api.saveEmailPrefs(none)
+      .then(() => posthog.capture('email_preferences_saved', { ...none, source: 'prompt' }))
+      .catch(() => {}); // אם לא נשמר, השאלה תופיע שוב בכניסה הבאה
     onDone(none);
   };
 
@@ -71,8 +77,11 @@ export default function EmailPrefs({ onSaved, onClose }) {
 
   const save = async () => {
     setBusy(true); setErr(null);
-    try { onSaved(await api.saveEmailPrefs(prefs)); onClose(); }
-    catch { setErr(SAVE_FAILED); setBusy(false); }
+    try {
+      const saved = await api.saveEmailPrefs(prefs);
+      posthog.capture('email_preferences_saved', { reminders: prefs.reminders, marketing: prefs.marketing, source: 'settings' });
+      onSaved(saved); onClose();
+    } catch { setErr(SAVE_FAILED); setBusy(false); }
   };
 
   return (

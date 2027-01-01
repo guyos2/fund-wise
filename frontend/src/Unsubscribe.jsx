@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { api } from './api';
+import posthog from './posthog.js';
 import { Button, ErrorNotice } from './ui';
 
 // הקישור שבתחתית כל מייל: ‎/unsubscribe?token=...‎, בלי כניסה לחשבון.
@@ -16,7 +17,11 @@ export default function Unsubscribe() {
 
   const remove = async () => {
     setBusy(true); setErr(null);
-    try { await api.unsubscribe(TOKEN); setDone(true); }
+    try {
+      await api.unsubscribe(TOKEN);
+      posthog.capture('email_unsubscribed');
+      setDone(true);
+    }
     catch (e) { setErr(e.status === 404 ? BAD_LINK : 'ההסרה נכשלה. אפשר לנסות שוב בעוד רגע.'); }
     finally { setBusy(false); }
   };

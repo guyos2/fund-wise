@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { api } from './api';
 import { supabase, loginFromUrl, LOCAL_MODE } from './supabase';
+import posthog from './posthog.js';
 import Login from './Login';
 import UpdateNotice from './UpdateNotice';
 import AgentKey from './AgentKey';
@@ -99,8 +100,8 @@ export default function App() {
   const refreshWatchlist = useCallback(async () => {
     setLoadingWatch(true);
     // בכשל נשארים עם התיק שכבר הוצג, ומסמנים שגיאה: תיק ריק היה נראה כאילו הקופות נמחקו.
-    try { setWatchlist(await api.watchlist()); setWatchError(false); }
-    catch { setWatchError(true); }
+    try { setWatchlist(await api.watchlist()); setWatchError(false); posthog.logger.info('watchlist loaded'); }
+    catch (e) { setWatchError(true); posthog.logger.error('watchlist load failed', { status: e.status }); }
     finally { setLoadingWatch(false); }
   }, []);
 
@@ -116,6 +117,9 @@ export default function App() {
       sub = supabase.auth.onAuthStateChange((_e, s) => {
         if (s) setLoginError(null);
         else { setWatchlist([]); setEmailPrefs(undefined); } // שהתיק לא יישאר בזיכרון למי שיתחבר אחר כך
+        // reset רק ביציאה ממשתמש מזוהה (או בהחלפת חשבון), כדי לא לאבד את המזהה האנונימי.
+        if (posthog.get_property('$user_state') === 'identified' && posthog.get_distinct_id() !== s?.user.id) posthog.reset();
+        if (s) posthog.identify(s.user.id, { email: s.user.email, name: s.user.user_metadata?.full_name });
         setSession(s ?? null);
       }).data.subscription;
     });
@@ -135,6 +139,7 @@ export default function App() {
     try {
       await api.deleteAccount();
     } catch { setSaveFailed('dialog'); return; } finally { setRowBusy(false); }
+    posthog.capture('account_deleted'); // לפני ה-signOut, שמאפס את הזיהוי
     setDeletingAccount(false);
     // scope local: המשתמש כבר לא קיים בשרת, צריך רק לנקות את הדפדפן
     await supabase.auth.signOut({ scope: 'local' });
@@ -210,11 +215,13 @@ export default function App() {
     try {
       const data = await api.category(fund.dataset, fund.fund_id);
       if (request !== panelRequest.current) return; // בינתיים נפתחה קופה אחרת
+      posthog.capture('fund_comparison_viewed', { dataset: fund.dataset, fund_type: fund.type });
       setPanelData(data);
       // אם הגדרת מועד הצטרפות — מתחילים ממוינים לפי "מאז הצטרפות" (זו ההשוואה הרלוונטית).
       setPanelSortKey(defaultSortKey(data.joinDate, visibleTf));
       setPanelSortDirection('desc');
-    } catch {
+    } catch (e) {
+      posthog.logger.error('fund comparison load failed', { dataset: fund.dataset, status: e.status });
       if (request === panelRequest.current) setPanelError(fund);
     } finally { if (request === panelRequest.current) setPanelLoading(false); }
   };
@@ -224,8 +231,13 @@ export default function App() {
     setDeepDive({ loading: true, name: fund.name });
     let next;
     try { next = await api.deepDive(fund.dataset, fund.fund_id); }
-    catch { next = { error: true, name: fund.name, fund }; }
-    if (request === deepRequest.current) setDeepDive(next); // לא אם נסגר או נפתחה קופה אחרת
+    catch (e) {
+      posthog.logger.error('fund deep dive load failed', { dataset: fund.dataset, status: e.status });
+      next = { error: true, name: fund.name, fund };
+    }
+    if (request !== deepRequest.current) return; // לא אם נסגר או נפתחה קופה אחרת
+    if (!next.error) posthog.capture('fund_deep_dive_viewed', { dataset: fund.dataset, fund_type: fund.type });
+    setDeepDive(next);
   };
   const closeDeepDive = () => { deepRequest.current++; setDeepDive(null); };
 
@@ -255,14 +267,20 @@ export default function App() {
     setTogglingId(fund.id); setSaveFailed(null);
     try {
       await api.addFund(fund.dataset, fund.fund_id, fund.name);
+      posthog.capture('fund_added', { dataset: fund.dataset, fund_type: fund.type });
       await Promise.all([refreshWatchlist(), runSearch()]);
-    } catch (e) { setSaveFailed(e.status === 409 ? 'full' : 'search'); } finally { setTogglingId(null); }
+    } catch (e) {
+      if (e.status === 409) posthog.capture('fund_limit_reached', { dataset: fund.dataset, fund_type: fund.type });
+      else posthog.logger.error('fund add failed', { dataset: fund.dataset, status: e.status });
+      setSaveFailed(e.status === 409 ? 'full' : 'search');
+    } finally { setTogglingId(null); }
   };
 
   const setJoin = async (fund, ym) => {
     setSaveFailed(null);
     try { await api.setJoinDate(fund.dataset, fund.fund_id, ym); }
     catch { setSaveFailed(fund.id); return; }
+    posthog.capture('fund_join_date_saved', { dataset: fund.dataset, fund_type: fund.type, has_join_date: Boolean(ym) });
     await refreshWatchlist();
   };
 
@@ -282,6 +300,7 @@ export default function App() {
     setRowBusy(true); setSaveFailed(null);
     try {
       await api.removeFund(removing.dataset, removing.fund_id);
+      posthog.capture('fund_removed', { dataset: removing.dataset, fund_type: removing.type });
       setRemoving(null);
       await Promise.all([refreshWatchlist(), isSearchModalOpen && runSearch()]);
     } catch { setSaveFailed('dialog'); } finally { setRowBusy(false); }

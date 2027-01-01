@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { api } from './api';
+import posthog from './posthog.js';
 import { useDialog } from './Dialog';
 import { Button, CloseButton } from './ui';
 
@@ -49,6 +50,7 @@ export default function UpdateNotice() {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(command);
+      posthog.capture('update_command_copied', { system, version: info.update.version });
       setCopied(true);
     } catch { // הדפדפן חסם העתקה: מסמנים את הפקודה להעתקה ידנית
       window.getSelection().selectAllChildren(cmdRef.current);

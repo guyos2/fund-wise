@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Bot, Copy, Loader2 } from 'lucide-react';
 import { api } from './api';
 import Dialog from './Dialog';
+import posthog from './posthog.js';
 import { Button, CloseButton, ErrorNotice } from './ui';
 
 // חיבור אייג׳נט: יצירה, החלפה וביטול של המפתח האישי. המפתח מוצג פעם אחת, מיד אחרי היצירה.
@@ -43,12 +44,21 @@ export default function AgentKey({ onClose }) {
   };
   const create = () => run(async () => {
     const { key, ...created } = await api.createAgentKey();
+    posthog.capture('agent_key_created', { replaced: Boolean(info) });
     setInfo(created); setNewKey(key); setCopied(null);
   });
-  const revoke = () => run(async () => { await api.deleteAgentKey(); setInfo(null); setNewKey(null); });
+  const revoke = () => run(async () => {
+    await api.deleteAgentKey();
+    posthog.capture('agent_key_revoked');
+    setInfo(null); setNewKey(null);
+  });
 
   const copy = async (text, what) => {
-    try { await navigator.clipboard.writeText(text); setCopied(what); } catch { setCopied('failed'); }
+    try {
+      await navigator.clipboard.writeText(text);
+      posthog.capture('agent_key_copied', { with_instructions: what === 'text' });
+      setCopied(what);
+    } catch { setCopied('failed'); }
   };
 
   return (
@@ -74,7 +84,7 @@ export default function AgentKey({ onClose }) {
       ) : newKey ? (
         <div className="mt-4">
           <p className="text-sm font-bold text-slate-900">המפתח מוצג רק עכשיו. צריך להעתיק אותו לפני שסוגרים את החלון.</p>
-          <code dir="ltr" aria-label="המפתח" className="block mt-2 p-3 rounded-lg bg-slate-100 border border-slate-200 text-sm text-slate-900 break-all select-all">{newKey}</code>
+          <code dir="ltr" aria-label="המפתח" className="ph-no-capture block mt-2 p-3 rounded-lg bg-slate-100 border border-slate-200 text-sm text-slate-900 break-all select-all">{newKey}</code>
           <div className="flex flex-wrap gap-2 mt-3">
             <Button variant="primary" onClick={() => copy(agentText(newKey), 'text')} className="flex-1"><Copy className="w-4 h-4" aria-hidden="true" />{copied === 'text' ? 'הועתק ✓' : "העתקה עם הוראות לאייג׳נט"}</Button>
             <Button onClick={() => copy(newKey, 'key')}>{copied === 'key' ? 'הועתק ✓' : 'רק המפתח'}</Button>

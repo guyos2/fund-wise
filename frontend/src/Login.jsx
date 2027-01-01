@@ -3,6 +3,7 @@ import { ArrowLeft, Bot, MailCheck } from 'lucide-react';
 import { supabase, EMAIL_LOGIN } from './supabase';
 import LogoMark from './LogoMark';
 import Wordmark from './Wordmark';
+import posthog from './posthog.js';
 import { Button, ErrorNotice } from './ui';
 
 // דף הכניסה. הצבעים, הכפתורים והכותרות תואמים לעמוד הבית (docs/index.html).
@@ -40,6 +41,7 @@ export default function Login({ linkError }) {
 
   const google = async () => {
     setErr(null);
+    posthog.capture('google_login_started'); // לפני ההפניה ל-Google
     const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: REDIRECT } });
     if (error) setErr(errorText(error));
   };
@@ -51,6 +53,7 @@ export default function Login({ linkError }) {
     const { error } = await supabase.auth.signInWithOtp({ email: to, options: { emailRedirectTo: REDIRECT } });
     setBusy(false);
     if (error) { setErr(errorText(error)); return; }
+    posthog.capture('login_link_requested', { is_resend: sentTo !== null });
     setSentTo(to);
     setWait(RESEND_WAIT);
   };
