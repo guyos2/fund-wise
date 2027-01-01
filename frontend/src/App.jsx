@@ -142,7 +142,7 @@ export default function App() {
     try {
       await api.deleteAccount();
     } catch { setSaveFailed('dialog'); return; } finally { setRowBusy(false); }
-    setDeletingAccount(false); setAccountOpen(false);
+    setDeletingAccount(false);
     // scope local: המשתמש כבר לא קיים בשרת, צריך רק לנקות את הדפדפן
     await supabase.auth.signOut({ scope: 'local' });
   }, []);
@@ -509,6 +509,15 @@ export default function App() {
         {watchlist.length > 0 && <Disclaimer className="text-center" />}
       </main>
 
+      {!LOCAL_MODE && (
+        <footer className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-8 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-600">
+          {/* בכרטיסייה חדשה, כדי שהתיק יישאר פתוח: הקישור "חזרה" בדפים האלה מוביל לעמוד הבית. */}
+          <a href="/terms" target="_blank" rel="noopener" title="נפתח בכרטיסייה חדשה" className="tap-area underline hover:text-slate-800">תנאי שימוש</a>
+          <a href="/privacy" target="_blank" rel="noopener" title="נפתח בכרטיסייה חדשה" className="tap-area underline hover:text-slate-800">מדיניות פרטיות</a>
+          <button onClick={() => setDeletingAccount(true)} className="tap-area underline hover:text-status-lag cursor-pointer">מחיקת חשבון</button>
+        </footer>
+      )}
+
       {/* MOBILE: full-screen comparison sheet */}
       {isPanelOpen && (
         <MobileCompareSheet
@@ -777,7 +786,7 @@ export default function App() {
 
       {askAboutEmail && <EmailPrompt email={session.user?.email} onDone={setEmailPrefs} />}
       {accountOpen && (
-        <Account email={session.user?.email} onEmailPrefs={setEmailPrefs} onDelete={() => setDeletingAccount(true)} onClose={() => setAccountOpen(false)}
+        <Account email={session.user?.email} onEmailPrefs={setEmailPrefs} onClose={() => setAccountOpen(false)}
           onSignOut={() => { setAccountOpen(false); supabase.auth.signOut(); }} />
       )}
 
