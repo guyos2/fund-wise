@@ -3,8 +3,10 @@ import { Check, Loader2, X } from 'lucide-react';
 
 // הרכיבים הקטנים שחוזרים בכל המסכים. הצבעים, הגדלים והפינות מוגדרים ב-index.css.
 
-// שלושה גבהים: sm (36, בשורת טבלה ובסרגלים, ובנייד 44), md ‏(44) ו-lg ‏(52, בדף הכניסה).
+// הגבהים: sm (36, בשורת טבלה ובסרגלים, ובנייד 44), md ‏(44) ו-lg ‏(52, בדף הכניסה).
+// row: כפתור שחוזר בכל שורה ברשימה. בנייד הוא נראה קטן יותר (32), ושטח הלחיצה נשאר 44.
 const SIZES = {
+  row: 'tap-area h-9 px-3 text-sm max-md:h-8 max-md:px-2 max-md:text-xs rounded-lg',
   sm: 'tap h-9 px-3 text-sm rounded-lg',
   md: 'h-11 px-4 text-sm rounded-lg',
   lg: 'h-13 px-5 text-base rounded-xl',
