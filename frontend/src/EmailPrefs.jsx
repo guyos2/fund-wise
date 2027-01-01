@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { api } from './api';
 import Dialog from './Dialog';
@@ -51,50 +51,44 @@ export function EmailPrompt({ email, onDone }) {
         <Button variant="primary" busy={busy} onClick={accept} className="flex-1">כן, אפשר לשלוח</Button>
         <Button disabled={busy} onClick={decline}>לא תודה</Button>
       </div>
-      <p className="mt-3 text-xs text-slate-600">אפשר להסיר בכל עת, בקישור שבכל מייל או בתחתית המסך.</p>
+      <p className="mt-3 text-xs text-slate-600">אפשר להסיר בכל עת, בקישור שבכל מייל או ב"החשבון שלי".</p>
     </Dialog>
   );
 }
 
-// שינוי הבחירה בכל זמן, מתחתית המסך.
-export default function EmailPrefs({ onSaved, onClose }) {
+// שינוי הבחירה בכל זמן, בתוך "החשבון שלי". כל סימון נשמר מיד.
+export default function EmailChoices({ onSaved }) {
   const [prefs, setPrefs] = useState(undefined); // undefined=טוען
-  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [err, setErr] = useState(null);
+  const queue = useRef(Promise.resolve()); // שמירה אחר שמירה, כדי שהסימון האחרון הוא שיישאר
 
   const load = useCallback(() => {
     setErr(null);
-    api.emailPrefs().then((p) => setPrefs(p || { reminders: false, marketing: false }))
-      .catch(() => setErr('הטעינה נכשלה. אפשר לנסות שוב בעוד רגע.'));
+    return api.emailPrefs().then((p) => setPrefs(p || { reminders: false, marketing: false }))
+      .catch(() => { setPrefs(undefined); setErr('הטעינה נכשלה. אפשר לנסות שוב בעוד רגע.'); });
   }, []);
-  useEffect(load, [load]);
+  useEffect(() => { load(); }, [load]);
 
-  const save = async () => {
-    setBusy(true); setErr(null);
-    try { onSaved(await api.saveEmailPrefs(prefs)); onClose(); }
-    catch { setErr(SAVE_FAILED); setBusy(false); }
+  const change = (choice) => {
+    const next = { ...prefs, ...choice };
+    setPrefs(next); setSaved(false); setErr(null);
+    queue.current = queue.current.then(() => api.saveEmailPrefs(next))
+      .then((p) => { onSaved(p); setSaved(true); })
+      .catch(() => load().then(() => setErr((e) => e || SAVE_FAILED))); // חוזרים למה ששמור באמת
   };
 
-  return (
-    <Dialog label="הודעות במייל" onClose={onClose} className="max-w-sm p-5">
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="text-base font-bold text-slate-900">הודעות במייל</h3>
-        <CloseButton onClick={onClose} />
+  return (<>
+    {prefs ? (
+      <div className="mt-1">
+        <Choice checked={prefs.reminders} onChange={(reminders) => change({ reminders })}>תזכורת לבדוק את הקופות מדי פעם</Choice>
+        <Choice checked={prefs.marketing} onChange={(marketing) => change({ marketing })}>תוכן שיווקי</Choice>
       </div>
-      {prefs ? (<>
-        <div className="mt-2">
-          <Choice checked={prefs.reminders} onChange={(v) => setPrefs({ ...prefs, reminders: v })}>תזכורת לבדוק את הקופות מדי פעם</Choice>
-          <Choice checked={prefs.marketing} onChange={(v) => setPrefs({ ...prefs, marketing: v })}>תוכן שיווקי</Choice>
-        </div>
-        <div className="flex gap-2 mt-4">
-          <Button variant="primary" busy={busy} onClick={save} className="flex-1">שמירה</Button>
-          <Button onClick={onClose}>ביטול</Button>
-        </div>
-      </>) : !err && (
-        <div role="status" aria-label="טעינה" className="py-8 flex justify-center text-slate-400"><Loader2 className="w-6 h-6 animate-spin" /></div>
-      )}
-      <ErrorNotice className="mt-3">{err}</ErrorNotice>
-      {!prefs && err && <Button onClick={load} className="w-full mt-3">ניסיון נוסף</Button>}
-    </Dialog>
-  );
+    ) : !err && (
+      <div role="status" aria-label="טעינה" className="py-6 flex justify-center text-slate-400"><Loader2 className="w-6 h-6 animate-spin" /></div>
+    )}
+    <p role="status" className="min-h-4 text-xs text-slate-600">{saved && !err && 'הבחירה נשמרה.'}</p>
+    <ErrorNotice className="mt-2">{err}</ErrorNotice>
+    {!prefs && err && <Button onClick={load} className="w-full mt-3">ניסיון נוסף</Button>}
+  </>);
 }

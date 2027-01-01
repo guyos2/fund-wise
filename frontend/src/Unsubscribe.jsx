@@ -6,7 +6,7 @@ import { Button, ErrorNotice } from './ui';
 // הקישור שבתחתית כל מייל: ‎/unsubscribe?token=...‎, בלי כניסה לחשבון.
 // ההסרה רק בלחיצה: תוכנות מייל פותחות קישורים לבד, ופתיחה לא אמורה לשנות דבר.
 const TOKEN = new URLSearchParams(window.location.search).get('token');
-const BAD_LINK = 'הקישור לא תקין. אפשר להסיר גם בתחתית המסך, אחרי הכניסה לחשבון.';
+const BAD_LINK = 'הקישור לא תקין. אפשר להסיר גם ב"החשבון שלי", אחרי הכניסה.';
 
 export default function Unsubscribe() {
   const [done, setDone] = useState(false);
