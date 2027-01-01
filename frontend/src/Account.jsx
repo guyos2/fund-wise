@@ -21,7 +21,7 @@ export default function Account({ email, onEmailPrefs, onSignOut, onDelete, onCl
       </section>
 
       <Button onClick={onSignOut} className="w-full mt-4"><LogOut className="w-4 h-4" aria-hidden="true" />התנתקות</Button>
-      <p className="mt-4 text-center text-xs text-slate-600">
+      <p className="mt-8 text-center text-xs text-slate-600">
         <button type="button" onClick={onDelete} className="tap-area underline hover:text-status-lag cursor-pointer">מחיקת חשבון</button>
       </p>
     </Dialog>
