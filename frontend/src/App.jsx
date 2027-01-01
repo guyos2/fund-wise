@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react'
 import { createPortal } from 'react-dom';
 import {
   ArrowUpDown, X, Search, TrendingUp, Info, Plus, Check,
-  Calendar, ChevronDown, Layers, Loader2, Trophy, LogOut,
+  Calendar, ChevronDown, Layers, Loader2, Trophy, CircleUser,
   MoreVertical, Pencil, Trash2, RefreshCw, SlidersHorizontal,
   BarChart3, ScanSearch, Bot,
 } from 'lucide-react';
@@ -12,7 +12,8 @@ import { track, identifyUser, forgetUser } from './analytics';
 import Login from './Login';
 import UpdateNotice from './UpdateNotice';
 import AgentKey from './AgentKey';
-import EmailPrefs, { EmailPrompt } from './EmailPrefs';
+import Account from './Account';
+import { EmailPrompt } from './EmailPrefs';
 import Dialog, { useDialog } from './Dialog';
 import LogoMark from './LogoMark';
 import Wordmark from './Wordmark';
@@ -94,7 +95,7 @@ export default function App() {
   const [agentKeyOpen, setAgentKeyOpen] = useState(false); // חלון המפתח לאייג׳נט
   const [deletingAccount, setDeletingAccount] = useState(false); // חלון מחיקת החשבון פתוח
   const [emailPrefs, setEmailPrefs] = useState(undefined); // undefined=לא ידוע, null=עוד לא נשאלה השאלה
-  const [emailPrefsOpen, setEmailPrefsOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false); // חלון החשבון שלי
   // שמירה שנכשלה, ומוצגת ליד מה שלא נשמר: 'search', 'dialog' או המזהה של הקופה (חודש הצטרפות).
   const [saveFailed, setSaveFailed] = useState(null);
 
@@ -141,7 +142,7 @@ export default function App() {
     try {
       await api.deleteAccount();
     } catch { setSaveFailed('dialog'); return; } finally { setRowBusy(false); }
-    setDeletingAccount(false);
+    setDeletingAccount(false); setAccountOpen(false);
     // scope local: המשתמש כבר לא קיים בשרת, צריך רק לנקות את הדפדפן
     await supabase.auth.signOut({ scope: 'local' });
   }, []);
@@ -301,7 +302,7 @@ export default function App() {
 
   // שואלים רק כשהתיק מוכן ושום חלון לא פתוח, כדי לא לקטוע הוספה של קופות.
   const askAboutEmail = emailPrefs === null && !loadingWatch && !watchError && watchlist.length >= FUNDS_BEFORE_PROMPT
-    && !(isSearchModalOpen || isPanelOpen || deepDive || renaming || removing || agentKeyOpen || emailPrefsOpen || deletingAccount);
+    && !(isSearchModalOpen || isPanelOpen || deepDive || renaming || removing || agentKeyOpen || accountOpen || deletingAccount);
 
   const closePanel = () => setIsPanelOpen(false);
   const closeSearch = () => { setIsSearchModalOpen(false); setSaveFailed(null); };
@@ -355,10 +356,9 @@ export default function App() {
             <Button onClick={() => setAgentKeyOpen(true)} title="חיבור אייג׳נט AI לתיק שלך" aria-label="חיבור אייג׳נט" className="max-sm:w-11 max-sm:px-0">
               <Bot className="w-4 h-4" /><span className="hidden sm:inline">חיבור אייג׳נט</span>
             </Button>
-            <button onClick={() => supabase.auth.signOut()} title={`יציאה (${session.user?.email || ''})`} aria-label="יציאה"
-              className="inline-flex items-center justify-center w-11 h-11 border border-line-strong text-slate-600 hover:text-status-lag rounded-lg transition cursor-pointer">
-              <LogOut className="w-4 h-4" />
-            </button>
+            <Button onClick={() => setAccountOpen(true)} title="החשבון שלי" aria-label="החשבון שלי" className="w-11 px-0!">
+              <CircleUser className="w-5 h-5 flex-shrink-0" />
+            </Button>
             </>)}
           </div>
         </div>
@@ -511,11 +511,9 @@ export default function App() {
 
       {!LOCAL_MODE && (
         <footer className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-8 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-600">
-          <span>חשבון: <bdi>{session.user?.email}</bdi></span>
-          <a href="/terms" className="tap-area underline hover:text-slate-800">תנאי שימוש</a>
-          <a href="/privacy" className="tap-area underline hover:text-slate-800">מדיניות פרטיות</a>
-          <button onClick={() => setEmailPrefsOpen(true)} className="tap-area underline hover:text-slate-800 cursor-pointer">הודעות במייל</button>
-          <button onClick={() => setDeletingAccount(true)} className="tap-area underline hover:text-status-lag cursor-pointer">מחיקת חשבון</button>
+          {/* בכרטיסייה חדשה, כדי שהתיק יישאר פתוח: הקישור "חזרה" בדפים האלה מוביל לעמוד הבית. */}
+          <a href="/terms" target="_blank" rel="noopener" title="נפתח בכרטיסייה חדשה" className="tap-area underline hover:text-slate-800">תנאי שימוש</a>
+          <a href="/privacy" target="_blank" rel="noopener" title="נפתח בכרטיסייה חדשה" className="tap-area underline hover:text-slate-800">מדיניות פרטיות</a>
         </footer>
       )}
 
@@ -786,7 +784,10 @@ export default function App() {
       {agentKeyOpen && <AgentKey onClose={() => setAgentKeyOpen(false)} />}
 
       {askAboutEmail && <EmailPrompt email={session.user?.email} onDone={setEmailPrefs} />}
-      {emailPrefsOpen && <EmailPrefs onSaved={setEmailPrefs} onClose={() => setEmailPrefsOpen(false)} />}
+      {accountOpen && (
+        <Account email={session.user?.email} onEmailPrefs={setEmailPrefs} onDelete={() => setDeletingAccount(true)} onClose={() => setAccountOpen(false)}
+          onSignOut={() => { setAccountOpen(false); supabase.auth.signOut(); }} />
+      )}
 
       {deletingAccount && (
         <ConfirmDialog title="מחיקת חשבון" action="מחיקת החשבון" busy={rowBusy} onConfirm={deleteAccount} onClose={closeRowDialog}

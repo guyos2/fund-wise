@@ -1,23 +1,14 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { api } from './api';
 import Dialog from './Dialog';
-import { Button, CloseButton, ErrorNotice } from './ui';
+import { Button, CloseButton, ErrorNotice, Switch } from './ui';
 
 // הסכמה להודעות במייל. אישור אחד לתזכורות ולתוכן שיווקי, ולכן השיווק חייב להיות כתוב במפורש
 // בשאלה עצמה, לפני הכפתור. אחר כך אפשר להסיר כל אחד מהם בנפרד.
 // שינוי בנוסח שמאשרים מחייב גם עדכון של EMAIL_CONSENT_VERSION ב-backend/main.py.
 
 const SAVE_FAILED = 'השמירה נכשלה. אפשר לנסות שוב בעוד רגע.';
-
-function Choice({ checked, onChange, children }) {
-  return (
-    <label className="tap flex items-center gap-2 py-1.5 text-sm text-slate-700 cursor-pointer">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="accent-slate-900 w-4 h-4 flex-shrink-0" />
-      {children}
-    </label>
-  );
-}
 
 // השאלה החד-פעמית, אחרי שיש בתיק כמה קופות. סגירה נחשבת "לא תודה", כדי לא לשאול שוב ושוב.
 export function EmailPrompt({ email, onDone }) {
@@ -51,50 +42,42 @@ export function EmailPrompt({ email, onDone }) {
         <Button variant="primary" busy={busy} onClick={accept} className="flex-1">כן, אפשר לשלוח</Button>
         <Button disabled={busy} onClick={decline}>לא תודה</Button>
       </div>
-      <p className="mt-3 text-xs text-slate-600">אפשר להסיר בכל עת, בקישור שבכל מייל או בתחתית המסך.</p>
+      <p className="mt-3 text-xs text-slate-600">אפשר להסיר בכל עת, בקישור שבכל מייל או ב"החשבון שלי".</p>
     </Dialog>
   );
 }
 
-// שינוי הבחירה בכל זמן, מתחתית המסך.
-export default function EmailPrefs({ onSaved, onClose }) {
+// שינוי הבחירה בכל זמן, בתוך "החשבון שלי". כל שינוי נשמר מיד.
+export default function EmailChoices({ onSaved }) {
   const [prefs, setPrefs] = useState(undefined); // undefined=טוען
-  const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
+  const queue = useRef(Promise.resolve()); // שמירה אחר שמירה, כדי שהבחירה האחרונה היא שתישאר
 
   const load = useCallback(() => {
     setErr(null);
-    api.emailPrefs().then((p) => setPrefs(p || { reminders: false, marketing: false }))
-      .catch(() => setErr('הטעינה נכשלה. אפשר לנסות שוב בעוד רגע.'));
+    return api.emailPrefs().then((p) => setPrefs(p || { reminders: false, marketing: false }))
+      .catch(() => { setPrefs(undefined); setErr('הטעינה נכשלה. אפשר לנסות שוב בעוד רגע.'); });
   }, []);
-  useEffect(load, [load]);
+  useEffect(() => { load(); }, [load]);
 
-  const save = async () => {
-    setBusy(true); setErr(null);
-    try { onSaved(await api.saveEmailPrefs(prefs)); onClose(); }
-    catch { setErr(SAVE_FAILED); setBusy(false); }
+  const change = (choice) => {
+    const next = { ...prefs, ...choice };
+    setPrefs(next); setErr(null);
+    queue.current = queue.current.then(() => api.saveEmailPrefs(next))
+      .then(onSaved)
+      .catch(() => load().then(() => setErr((e) => e || SAVE_FAILED))); // חוזרים למה ששמור באמת
   };
 
-  return (
-    <Dialog label="הודעות במייל" onClose={onClose} className="max-w-sm p-5">
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="text-base font-bold text-slate-900">הודעות במייל</h3>
-        <CloseButton onClick={onClose} />
+  return (<>
+    {prefs ? (
+      <div className="mt-1">
+        <Switch checked={prefs.reminders} onChange={(reminders) => change({ reminders })}>תזכורת לבדוק את הקופות מדי פעם</Switch>
+        <Switch checked={prefs.marketing} onChange={(marketing) => change({ marketing })}>תוכן שיווקי</Switch>
       </div>
-      {prefs ? (<>
-        <div className="mt-2">
-          <Choice checked={prefs.reminders} onChange={(v) => setPrefs({ ...prefs, reminders: v })}>תזכורת לבדוק את הקופות מדי פעם</Choice>
-          <Choice checked={prefs.marketing} onChange={(v) => setPrefs({ ...prefs, marketing: v })}>תוכן שיווקי</Choice>
-        </div>
-        <div className="flex gap-2 mt-4">
-          <Button variant="primary" busy={busy} onClick={save} className="flex-1">שמירה</Button>
-          <Button onClick={onClose}>ביטול</Button>
-        </div>
-      </>) : !err && (
-        <div role="status" aria-label="טעינה" className="py-8 flex justify-center text-slate-400"><Loader2 className="w-6 h-6 animate-spin" /></div>
-      )}
-      <ErrorNotice className="mt-3">{err}</ErrorNotice>
-      {!prefs && err && <Button onClick={load} className="w-full mt-3">ניסיון נוסף</Button>}
-    </Dialog>
-  );
+    ) : !err && (
+      <div role="status" aria-label="טעינה" className="py-6 flex justify-center text-slate-400"><Loader2 className="w-6 h-6 animate-spin" /></div>
+    )}
+    <ErrorNotice className="mt-2">{err}</ErrorNotice>
+    {!prefs && err && <Button onClick={load} className="w-full mt-3">ניסיון נוסף</Button>}
+  </>);
 }

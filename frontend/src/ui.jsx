@@ -44,6 +44,20 @@ export function FilterChip({ selected, onClick, children }) {
   );
 }
 
+// הגדרה שנשמרת מיד: טקסט בצד אחד ומתג בצד השני. כל השורה לחיצה.
+export function Switch({ checked, onChange, children }) {
+  return (
+    <label className="tap py-1.5 flex items-center justify-between gap-3 text-sm text-slate-700 cursor-pointer">
+      {children}
+      <span className="relative inline-flex flex-shrink-0">
+        <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)}
+          className="peer appearance-none w-10 h-6 rounded-full border border-line-strong bg-white checked:bg-slate-900 checked:border-slate-900 transition cursor-pointer" />
+        <span aria-hidden="true" className="absolute top-1 right-1 w-4 h-4 rounded-full bg-line-strong peer-checked:bg-amber-400 peer-checked:-translate-x-4 transition pointer-events-none" />
+      </span>
+    </label>
+  );
+}
+
 export function MineTag({ className = '' }) {
   return <span className={`inline-block whitespace-nowrap text-xs bg-mine text-white font-bold px-2 py-0.5 rounded-full ${className}`}>הקופה שלי</span>;
 }

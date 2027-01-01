@@ -550,7 +550,7 @@ def revoke_agent_key(user: dict = Depends(account_owner)):
 # ---------- הסכמה להודעות במייל (גרסת הענן) ----------
 # שולחים רק למי שאישר. כל מייל צריך לכלול קישור ל-/unsubscribe?token=<unsubscribe_token>,
 # ובכותרות: List-Unsubscribe עם /api/unsubscribe?token=... ו-List-Unsubscribe-Post.
-EMAIL_CONSENT_VERSION = "2026-12"  # הנוסח שאושר (frontend/src/EmailPrefs.jsx). מעדכנים כשהוא משתנה
+EMAIL_CONSENT_VERSION = "2027-01"  # הנוסח שאושר (frontend/src/EmailPrefs.jsx). מעדכנים כשהוא משתנה
 
 
 class EmailPrefsItem(BaseModel):
