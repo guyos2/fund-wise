@@ -3,7 +3,7 @@ import {
   fundStatus, computeKpiStats, filterWatchlist,
   TIMEFRAMES, DEFAULT_TIMEFRAMES, parseTimeframes, toggleTimeframe, defaultSortKey,
   ymSlash, lateStart, sortByReturn, averageReturn, topFundId, placeOf, gapColor, parseMonth, sourceName,
-  isFirstLogin, cleanEvent,
+  isFirstLogin, cleanEvent, maskAttribute,
 } from './logic';
 
 const fund = (over = {}) => ({
@@ -210,5 +210,12 @@ describe('מדידת שימוש', () => {
       properties: { $current_url: 'https://x.app/app', $referrer: '$direct', utm_source: 'linkedin' },
       $set_once: { $initial_current_url: 'https://x.app/app' },
     });
+  });
+  it('בהקלטת מסך נשארים רק מאפייני עיצוב', () => {
+    expect(maskAttribute('class', 'flex')).toBe('flex');
+    expect(maskAttribute('_cssText', '.a{}')).toBe('.a{}');
+    for (const name of ['title', 'aria-label', 'placeholder', 'value', 'href', 'src', 'alt', 'data-fund', 'content']) {
+      expect(maskAttribute(name, 'מגדל השתלמות')).toBe('');
+    }
   });
 });

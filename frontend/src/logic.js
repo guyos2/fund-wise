@@ -166,3 +166,11 @@ export function cleanEvent(value) {
   }
   return value;
 }
+
+// בהקלטת מסך נשארים רק מאפיינים שקובעים איך הדף נראה. כל השאר מוסתר, כי title ו-aria-label
+// יכולים להכיל מייל או שם קופה. מאפיין חדש מוסתר עד שמוסיפים אותו כאן.
+const VISIBLE_ATTRIBUTES = new Set(['class', 'style', 'dir', 'type', 'rel', '_cssText', 'width', 'height', 'viewBox',
+  'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'd', 'x', 'y', 'x1', 'y1', 'x2', 'y2',
+  'cx', 'cy', 'r', 'rx', 'ry', 'points', 'transform', 'colspan', 'rowspan']);
+export const maskAttribute = (name, value) =>
+  (VISIBLE_ATTRIBUTES.has(name) || name.startsWith('rr_') ? value : '');

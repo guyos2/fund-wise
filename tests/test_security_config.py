@@ -32,7 +32,17 @@ def test_fund_limit_is_the_same_in_the_database():
 
 def test_csp_allows_the_analytics_host():
     code = (ROOT / "frontend/src/analytics.js").read_text(encoding="utf-8")
-    assert re.search(r"api_host: '([^']+)'", code).group(1) in _csp()["connect-src"]
+    host = re.search(r"api_host: '([^']+)'", code).group(1)
+    assert host in _csp()["connect-src"]
+    # משם נטענות ההגדרות שמפעילות את הקלטות המסך.
+    assert host.replace("eu.", "eu-assets.") in _csp()["connect-src"]
+
+
+def test_screen_recordings_hide_all_text():
+    code = (ROOT / "frontend/src/analytics.js").read_text(encoding="utf-8")
+    for setting in ("maskAllInputs: true", "maskTextSelector: '*'", "maskAttributeFn: maskAttribute",
+                    "enable_recording_console_log: false", "capture_performance: false"):
+        assert setting in code
 
 
 def test_local_package_is_built_without_analytics():
