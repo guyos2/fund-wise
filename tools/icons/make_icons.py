@@ -10,6 +10,8 @@
 - tools/icons/gemelwise.ico   קיצור הדרך ב-Windows
 - tools/icons/gemelwise.icns  היישום ב-Mac (עם השוליים שמקובלים באייקונים של macOS)
 - favicon.svg ו-apple-touch-icon.png, גם ב-frontend/public (האפליקציה) וגם ב-docs (עמוד הבית)
+- docs/brand/  העמודות בלבד, בלי הרקע ועם רקע שקוף, להטמעה באתרים אחרים. ה-SVG חתוך צמוד
+  לעמודות, וה-PNG ריבועי. גרסת on-dark מיועדת לרקע כהה: העמודות האפורות בה בהירות יותר.
 
 את אותן עמודות, בלי הרקע, מציירים גם בלוגו שבכותרות: frontend/src/LogoMark.jsx
 ו-docs/index.html. מי שמשנה כאן את הצורה צריך לעדכן גם אותם.
@@ -70,6 +72,40 @@ def draw(size, inset=0.0, rounded=True):
     return img.resize((size, size), Image.LANCZOS)
 
 
+# העמודות האפורות לרקע כהה: slate-400, כי slate-600 כמעט נעלם על שחור.
+GRAY_ON_DARK = "#94a3b8"
+
+
+def _bar_colors(gray):
+    return [(x, y, h, gray if c == GRAY else c) for x, y, h, c in BARS]
+
+
+def bars_svg(gray=GRAY):
+    """העמודות בלבד, בלי רקע. ה-viewBox צמוד לעמודות."""
+    x0, y0 = min(b[0] for b in BARS), min(b[1] for b in BARS)
+    x1 = max(b[0] for b in BARS) + BAR_W
+    y1 = max(b[1] + b[2] for b in BARS)
+    bars = "".join(
+        f'<rect x="{x}" y="{y}" width="{BAR_W}" height="{h}" rx="{BAR_R}" fill="{c}"/>'
+        for x, y, h, c in _bar_colors(gray))
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x0} {y0} {x1 - x0} {y1 - y0}" '
+            f'role="img" aria-label="גמלע Wise">{bars}</svg>\n')
+
+
+def draw_bars(size, gray=GRAY):
+    """העמודות בלבד על רקע שקוף, בריבוע 20..100 של הרשת (העמודות ממורכזות בו)."""
+    ss = 4
+    big = size * ss
+    lo, side = 20, 80
+    k = big / side
+    img = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    for x, y, h, color in _bar_colors(gray):
+        d.rounded_rectangle([(x - lo) * k, (y - lo) * k, (x - lo + BAR_W) * k, (y - lo + h) * k],
+                            radius=BAR_R * k, fill=color)
+    return img.resize((size, size), Image.LANCZOS)
+
+
 def svg(rounded=True):
     rx = f' rx="{RADIUS}"' if rounded else ""
     bars = "".join(
@@ -101,6 +137,15 @@ def main():
         with open(os.path.join(folder, "favicon.svg"), "w", encoding="utf-8") as f:
             f.write(svg())
         draw(180, rounded=False).save(os.path.join(folder, "apple-touch-icon.png"))
+
+    # להטמעה באתרים אחרים: העמודות בלבד, על רקע שקוף.
+    brand = os.path.join(ROOT, "docs", "brand")
+    os.makedirs(brand, exist_ok=True)
+    for name, gray in (("gemelwise-bars", GRAY), ("gemelwise-bars-on-dark", GRAY_ON_DARK)):
+        with open(os.path.join(brand, f"{name}.svg"), "w", encoding="utf-8") as f:
+            f.write(bars_svg(gray))
+        for size in (128, 512):
+            draw_bars(size, gray).save(os.path.join(brand, f"{name}-{size}.png"))
 
 
 if __name__ == "__main__":
