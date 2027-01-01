@@ -144,3 +144,25 @@ export function defaultSortKey(joinDate, selected) {
 
 // שם המקור הרשמי של הנתונים: קרנות הפנסיה מגיעות מפנסיה-נט, וכל השאר מגמל-נט.
 export const sourceName = (dataset) => (dataset === 'pensia' ? 'פנסיה-נט' : 'גמל-נט');
+
+// ---------- מדידת שימוש (analytics.js) ----------
+// שמות קבועים באנגלית לסוגי המוצר ש-backend/main.py מחזיר (_product_type).
+export const PRODUCT_TYPES = {
+  'קרן השתלמות': 'hishtalmut', 'קופת גמל': 'gemel', 'גמל להשקעה': 'gemel_invest', 'קרן פנסיה': 'pension',
+};
+
+// כניסה ראשונה: החשבון אומת באותו רגע שבו נכנסו. בכניסות הבאות last_sign_in_at מאוחר בהרבה.
+export function isFirstLogin(user) {
+  const confirmed = Date.parse(user?.email_confirmed_at || user?.created_at);
+  return Math.abs(Date.parse(user?.last_sign_in_at) - confirmed) < 10_000;
+}
+
+// מוריד מכל כתובת באירוע את מה שאחרי ? ו-#: שם נמצאים קודי כניסה. את utm_* שולחים בשדות נפרדים.
+export function cleanEvent(value) {
+  if (typeof value === 'string') return /^https?:\/\//.test(value) ? value.split(/[?#]/)[0] : value;
+  if (Array.isArray(value)) return value.map(cleanEvent);
+  if (value && Object.getPrototypeOf(value) === Object.prototype) {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, cleanEvent(v)]));
+  }
+  return value;
+}

@@ -3,6 +3,7 @@ import {
   fundStatus, computeKpiStats, filterWatchlist,
   TIMEFRAMES, DEFAULT_TIMEFRAMES, parseTimeframes, toggleTimeframe, defaultSortKey,
   ymSlash, lateStart, sortByReturn, averageReturn, topFundId, placeOf, gapColor, parseMonth, sourceName,
+  isFirstLogin, cleanEvent,
 } from './logic';
 
 const fund = (over = {}) => ({
@@ -180,5 +181,34 @@ describe('sourceName', () => {
   it('קרן פנסיה מגיעה מפנסיה-נט, וכל השאר מגמל-נט', () => {
     expect(sourceName('pensia')).toBe('פנסיה-נט');
     expect(sourceName('gemel')).toBe('גמל-נט');
+  });
+});
+
+describe('מדידת שימוש', () => {
+  it('כניסה ראשונה מזוהה, וכניסה חוזרת לא', () => {
+    const user = { created_at: '2026-12-01T10:00:00.1Z', email_confirmed_at: '2026-12-01T10:00:00.2Z' };
+    expect(isFirstLogin({ ...user, last_sign_in_at: '2026-12-01T10:00:00.3Z' })).toBe(true);
+    expect(isFirstLogin({ ...user, last_sign_in_at: '2026-12-02T10:00:00Z' })).toBe(false);
+  });
+  it('קישור במייל שנלחץ אחרי שעה הוא עדיין הרשמה', () => {
+    expect(isFirstLogin({
+      created_at: '2026-12-01T10:00:00Z', email_confirmed_at: '2026-12-01T11:00:00Z', last_sign_in_at: '2026-12-01T11:00:00Z',
+    })).toBe(true);
+  });
+  it('בלי תאריכים לא נרשמת הרשמה', () => {
+    expect(isFirstLogin({})).toBe(false);
+    expect(isFirstLogin(undefined)).toBe(false);
+  });
+  it('קודי כניסה יורדים מכל כתובת באירוע, גם בשדות פנימיים', () => {
+    const at = new Date(0);
+    expect(cleanEvent({
+      event: '$pageview', timestamp: at,
+      properties: { $current_url: 'https://x.app/app?code=SECRET', $referrer: '$direct', utm_source: 'linkedin' },
+      $set_once: { $initial_current_url: 'https://x.app/app#access_token=SECRET' },
+    })).toEqual({
+      event: '$pageview', timestamp: at,
+      properties: { $current_url: 'https://x.app/app', $referrer: '$direct', utm_source: 'linkedin' },
+      $set_once: { $initial_current_url: 'https://x.app/app' },
+    });
   });
 });

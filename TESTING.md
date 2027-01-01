@@ -83,6 +83,7 @@ cd frontend && npm run test:watch      # frontend במצב watch
 | `/api/deepdive` | `test_api.py` | 2 | win-rate, monthlyHistory |
 | `/api/search` | `test_api.py` | 2 | רשימה, סינון לפי type |
 | לוגיקת frontend (סטטוס/KPI/סינון) | `frontend/src/logic.test.js` | 1 (Vitest) | `fundStatus` (ספים/גבולות), `computeKpiStats`, `filterWatchlist` (קוד/שם/כינוי/סוג/סטטוס) |
+| מדידת שימוש | `logic.test.js`, `test_security_config.py` | 1 | זיהוי כניסה ראשונה, הסרת קודי כניסה מכתובות, ה-CSP מתיר את PostHog, כבוי בחבילה המקומית |
 | מקור נתונים live | `test_cma_api.py` | 3 `@live` | datasets חיים מחזירים נתונים תקינים |
 | זהות live↔snapshot | `test_snapshot_parity.py` | 3 `@live` | ספירות + היסטוריה byte-identical |
 

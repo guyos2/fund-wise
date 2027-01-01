@@ -8,6 +8,7 @@
 | Vercel | האתר וה-API |
 | GitHub Actions | רענון נתונים, פעם ביום |
 | Resend | שליחת קישורי כניסה במייל (אופציונלי) |
+| PostHog | מדידת שימוש (אופציונלי) |
 
 ## 1. Supabase
 1. ב-**SQL Editor** מריצים את שני קובצי ה-SQL שבתיקיית `supabase/`. אפשר להריץ
@@ -31,6 +32,7 @@
 | `DATA_SOURCE` | `snapshot` |
 | `VITE_CONTACT_EMAIL` | כתובת לפניות, מוצגת במדיניות הפרטיות |
 | `VITE_EMAIL_LOGIN` | `true`, רק אחרי סעיף 4 |
+| `VITE_POSTHOG_KEY` | מפתח הפרויקט (`phc_...`), רק אחרי סעיף 9. ריק = אין מדידה |
 
 משתני `VITE_` נצרבים בבנייה, ולכן אחרי שינוי צריך לפרוס מחדש.
 
@@ -83,3 +85,19 @@ GitHub מכבה ריצות מתוזמנות בריפו ציבורי אחרי 60 
 - עמוד הבית של הענן הוא אותו קובץ, `docs/index.html`; האפליקציה עצמה ב-`/app`.
 - ממלאים את `CLOUD_URL` ב-`docs/index.html`, ואז מופיע גם ב-GitHub Pages הקישור לחשבון אונליין.
 - עוברים על `frontend/src/Privacy.jsx` עם עורך דין.
+
+## 9. מדידת שימוש (אופציונלי)
+1. ב-[eu.posthog.com](https://eu.posthog.com) פותחים פרויקט. חייב להיות באזור EU: לשם שולח הקוד, וזה מה שכתוב במדיניות הפרטיות.
+2. בהגדרות הפרויקט מפעילים **Discard client IP data**.
+3. מעתיקים את ה-Project API key (ציבורי, מתחיל ב-`phc_`) ל-`VITE_POSTHOG_KEY` ב-Vercel, ל-Production בלבד, ופורסים מחדש.
+
+נשלחות צפיות בדפים וארבעה אירועים:
+
+| אירוע | מתי |
+|---|---|
+| `signup_completed` | כניסה ראשונה לחשבון חדש |
+| `fund_added` | קופה נוספה דרך האתר. `product_type`: `hishtalmut`, `gemel`, `gemel_invest` או `pension` |
+| `comparison_opened` | השוואה למתחרים נפתחה ונטענה |
+| `agent_key_created` | נוצר מפתח לאייג׳נט (לא בהחלפה) |
+
+פעולות של אייג׳נט דרך ה-API לא נמדדות. הקוד ב-`frontend/src/analytics.js`. שינוי במה שנשלח מחייב עדכון של `Privacy.jsx`.
