@@ -10,7 +10,7 @@ import './index.css'
 const Page = { '/privacy': Privacy, '/terms': Terms, '/unsubscribe': Unsubscribe }[window.location.pathname] || App
 
 // לא בדף ההסרה מהודעות: הכתובת שלו מכילה מפתח אישי.
-if (Page !== Unsubscribe) startAnalytics()
+if (Page !== Unsubscribe) startAnalytics({ recordScreen: Page === App })
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
