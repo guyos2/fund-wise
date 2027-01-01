@@ -2,22 +2,13 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { api } from './api';
 import Dialog from './Dialog';
-import { Button, CloseButton, ErrorNotice } from './ui';
+import { Button, CloseButton, ErrorNotice, Switch } from './ui';
 
 // הסכמה להודעות במייל. אישור אחד לתזכורות ולתוכן שיווקי, ולכן השיווק חייב להיות כתוב במפורש
 // בשאלה עצמה, לפני הכפתור. אחר כך אפשר להסיר כל אחד מהם בנפרד.
 // שינוי בנוסח שמאשרים מחייב גם עדכון של EMAIL_CONSENT_VERSION ב-backend/main.py.
 
 const SAVE_FAILED = 'השמירה נכשלה. אפשר לנסות שוב בעוד רגע.';
-
-function Choice({ checked, onChange, children }) {
-  return (
-    <label className="tap flex items-center gap-2 py-1.5 text-sm text-slate-700 cursor-pointer">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="accent-slate-900 w-4 h-4 flex-shrink-0" />
-      {children}
-    </label>
-  );
-}
 
 // השאלה החד-פעמית, אחרי שיש בתיק כמה קופות. סגירה נחשבת "לא תודה", כדי לא לשאול שוב ושוב.
 export function EmailPrompt({ email, onDone }) {
@@ -56,12 +47,12 @@ export function EmailPrompt({ email, onDone }) {
   );
 }
 
-// שינוי הבחירה בכל זמן, בתוך "החשבון שלי". כל סימון נשמר מיד.
+// שינוי הבחירה בכל זמן, בתוך "החשבון שלי". כל שינוי נשמר מיד.
 export default function EmailChoices({ onSaved }) {
   const [prefs, setPrefs] = useState(undefined); // undefined=טוען
   const [saved, setSaved] = useState(false);
   const [err, setErr] = useState(null);
-  const queue = useRef(Promise.resolve()); // שמירה אחר שמירה, כדי שהסימון האחרון הוא שיישאר
+  const queue = useRef(Promise.resolve()); // שמירה אחר שמירה, כדי שהבחירה האחרונה היא שתישאר
 
   const load = useCallback(() => {
     setErr(null);
@@ -81,8 +72,8 @@ export default function EmailChoices({ onSaved }) {
   return (<>
     {prefs ? (
       <div className="mt-1">
-        <Choice checked={prefs.reminders} onChange={(reminders) => change({ reminders })}>תזכורת לבדוק את הקופות מדי פעם</Choice>
-        <Choice checked={prefs.marketing} onChange={(marketing) => change({ marketing })}>תוכן שיווקי</Choice>
+        <Switch checked={prefs.reminders} onChange={(reminders) => change({ reminders })}>תזכורת לבדוק את הקופות מדי פעם</Switch>
+        <Switch checked={prefs.marketing} onChange={(marketing) => change({ marketing })}>תוכן שיווקי</Switch>
       </div>
     ) : !err && (
       <div role="status" aria-label="טעינה" className="py-6 flex justify-center text-slate-400"><Loader2 className="w-6 h-6 animate-spin" /></div>
