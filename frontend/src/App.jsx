@@ -356,8 +356,8 @@ export default function App() {
             <Button onClick={() => setAgentKeyOpen(true)} title="חיבור אייג׳נט AI לתיק שלך" aria-label="חיבור אייג׳נט" className="max-sm:w-11 max-sm:px-0">
               <Bot className="w-4 h-4" /><span className="hidden sm:inline">חיבור אייג׳נט</span>
             </Button>
-            <Button onClick={() => setAccountOpen(true)} title="החשבון שלי" aria-label="החשבון שלי" className="w-11 px-0">
-              <CircleUser className="w-5 h-5" />
+            <Button onClick={() => setAccountOpen(true)} title="החשבון שלי" aria-label="החשבון שלי" className="w-11 px-0!">
+              <CircleUser className="w-5 h-5 flex-shrink-0" />
             </Button>
             </>)}
           </div>
