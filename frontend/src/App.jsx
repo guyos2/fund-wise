@@ -676,8 +676,8 @@ export default function App() {
                   <div className="flex items-center justify-between gap-3 flex-shrink-0">
                     <strong className="md:hidden text-sm text-slate-900">קוד {fund.code}</strong>
                     {fund.isOwned
-                      ? <Button size="sm" onClick={() => setRemoving(fund)} className="w-32"><Trash2 className="w-4 h-4" />הסרה</Button>
-                      : <Button size="sm" variant="primary" disabled={togglingId !== null} onClick={() => addFromSearch(fund)} className="w-32"><Plus className="w-4 h-4" />הוספה לתיק</Button>}
+                      ? <Button size="row" onClick={() => setRemoving(fund)} className="w-32 max-md:w-26"><Trash2 className="w-4 h-4 max-md:w-3.5 max-md:h-3.5" />הסרה</Button>
+                      : <Button size="row" variant="primary" disabled={togglingId !== null} onClick={() => addFromSearch(fund)} className="w-32 max-md:w-26"><Plus className="w-4 h-4 max-md:w-3.5 max-md:h-3.5" />הוספה לתיק</Button>}
                   </div>
                 </div>
               ))}
